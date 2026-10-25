@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: fitai-backend
+  ai:
+    mcp:
+      server:
+        name: fitai-backend
+        protocol: STATELESS
+        type: SYNC
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  datasource:
+    url: ${FITAI_DB_URL:jdbc:postgresql://localhost:5432/fitai_backend}
+    username: ${FITAI_DB_USER:fitness}
+    password: ${FITAI_DB_PASSWORD:fitness_local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+fitai:
+  auth:
+    issuer: ${LOGTO_ISSUER:http://localhost:3001/oidc}
+    audience: ${LOGTO_AUDIENCE:https://api.fitness.local}
+    mcp-audience: ${MCP_RESOURCE_URL:http://localhost:8000/mcp}
+
+springdoc:
+  paths-to-match: /api/**
+
+server:
+  port: ${HTTP_PORT:8000}

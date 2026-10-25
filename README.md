@@ -26,11 +26,74 @@ docker compose -f ../backend/compose.yaml exec -T postgres createdb -U fitness f
 | `MCP_RESOURCE_URL` | `http://localhost:8000/mcp` |
 | `HTTP_PORT` | `8000` |
 
-## Интерфейсы
-
-- `GET /api/v1/me` — профиль пользователя из `sub` токена Logto; до онбординга возвращает `404`.
-- `PUT /api/v1/me` — сохраняет профиль. Пример тела: `{"gender":"female","weight_kg":65,"max_push_ups":18,"bench_press_kg":45,"squat_kg":70}`. Силовые показатели можно опустить.
-- `/mcp` — инструменты `get_profile` и `save_profile`. Для MCP нужен токен Logto с audience, равным `MCP_RESOURCE_URL`.
-- `/swagger-ui.html` — интерактивное описание HTTP API. Для вызова `/me` укажите Bearer токен Logto.
-
 Проверка: `./gradlew test`.
+
+## Правила архитектуры
+
+Код разделён на входные адаптеры, прикладные обработчики, домен, порты и выходные адаптеры. Стрелки на диаграммах ниже показывают **вызовы во время выполнения**. Зависимости в коде направлены внутрь: контроллер зависит от обработчика, обработчик — от домена и портов, адаптер хранения реализует порт. Домен не зависит от Spring, контроллеров или хранения.
+
+### Команда: изменение состояния
+
+```mermaid
+sequenceDiagram
+    actor Client as Клиент
+    participant Controller as Контроллер / MCP-адаптер
+    participant Handler as CommandHandler
+    participant Port as Порт репозитория
+    participant Adapter as Адаптер хранения
+    participant DB as База данных
+    participant Aggregate as Агрегат
+
+    Client->>Controller: Запрос
+    Controller->>Handler: Command из входного DTO
+    Note over Handler: Транзакция охватывает весь handle()
+    Handler->>Port: Загрузить состояние, если нужно
+    Port->>Adapter: Вызов реализации
+    Adapter->>DB: Чтение
+    DB-->>Adapter: Данные
+    Adapter-->>Handler: Агрегат
+    Handler->>Aggregate: Доменная операция
+    Aggregate-->>Handler: Новое состояние / ошибка
+    Handler->>Port: Сохранить изменения
+    Port->>Adapter: Вызов реализации
+    Adapter->>DB: Запись
+    DB-->>Adapter: Результат
+    Adapter-->>Handler: Результат
+    Handler-->>Controller: Результат команды
+    Controller-->>Client: Внешний ответ
+```
+
+`CommandHandler` координирует доменные операции и работу через порты. Он задаёт транзакционную границу: если команда сохраняет несколько агрегатов, все записи входят в одну транзакцию. Агрегат защищает свои инварианты; контроллер переводит доменные ошибки во внешний формат. Аннотации Spring для регистрации обработчика и транзакции допустимы в прикладном слое, бизнес-правила остаются в домене.
+
+### Запрос: чтение данных
+
+```mermaid
+sequenceDiagram
+    actor Client as Клиент
+    participant Controller as Контроллер / MCP-адаптер
+    participant Handler as QueryHandler
+    participant Port as Порт чтения
+    participant Adapter as Адаптер чтения
+    participant DB as Источник данных
+
+    Client->>Controller: Запрос
+    Controller->>Handler: Query из входных параметров
+    Note over Handler: При необходимости read-only транзакция
+    Handler->>Port: Получить данные
+    Port->>Adapter: Вызов реализации
+    Adapter->>DB: Чтение
+    DB-->>Adapter: Данные
+    Adapter-->>Handler: Результат чтения
+    Handler-->>Controller: Прикладной DTO
+    Controller-->>Client: Внешний ответ
+```
+
+`QueryHandler` не изменяет состояние. Для чтения можно использовать отдельную модель, если загрузка агрегата не нужна. Внешний формат ответа задаёт входной адаптер; прикладной DTO не содержит типов базы данных или HTTP.
+
+### Границы
+
+- Контроллер и MCP-адаптер вызывают обработчики, но не JPA-репозитории и не внешние сервисы напрямую.
+- Обработчики зависят от интерфейсов портов. Конкретные адаптеры подставляются конфигурацией приложения.
+- Адаптер хранения переводит между моделью хранения и доменными объектами либо прикладными DTO. Модель хранения не передаётся в домен.
+- Порт описывает потребность сценария, а не API конкретной библиотеки.
+- Транзакция команды охватывает весь обработчик, а не один метод адаптера хранения.
