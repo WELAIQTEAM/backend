@@ -50,6 +50,7 @@ class SecurityConfig(
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
                 it.requestMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/admin/catalog/import").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/me").authenticated()
                     .requestMatchers(HttpMethod.PUT, "/api/v1/me").authenticated()
                     .anyRequest().authenticated()
