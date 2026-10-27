@@ -3,6 +3,7 @@ package fitai.backend.core.application.commands.profile
 import fitai.backend.core.domain.model.profile.UserProfile
 import fitai.backend.core.ports.profile.ProfileRepository
 import fitai.backend.shared.domain.DomainResult
+import fitai.backend.shared.domain.fold
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -10,19 +11,21 @@ import org.springframework.transaction.annotation.Transactional
 class SaveProfileHandler(private val profiles: ProfileRepository) {
     @Transactional
     fun handle(command: SaveProfileCommand): DomainResult<String> {
-        return when (val result = UserProfile.create(
+        return UserProfile.create(
             command.userId,
             command.gender,
             command.weightKg,
             command.maxPushUps,
             command.benchPressKg,
             command.squatKg,
-        )) {
-            is DomainResult.Failure -> result
-            is DomainResult.Success -> {
-                profiles.save(result.value)
-                DomainResult.success(result.value.id)
+        ).fold(
+            onSuccess = {
+                profiles.save(it)
+                DomainResult.success(it.id)
+            },
+            onFailure = {
+                DomainResult.failure(it)
             }
-        }
+        )
     }
 }

@@ -1,0 +1,161 @@
+package fitai.backend.adapters.`in`.http.workout
+
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.responses.ApiResponses
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.http.ResponseEntity
+import org.springframework.security.core.annotation.AuthenticationPrincipal
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.web.bind.annotation.*
+import java.util.UUID
+
+/** HTTP contract. Spring MVC and springdoc inherit these annotations on the implementation. */
+@Tag(name = "Workouts")
+@RequestMapping("/api/v1/workouts")
+interface WorkoutApi {
+    @Operation(summary = "List workouts")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Workouts", content = [Content(array = ArraySchema(schema = Schema(implementation = WorkoutSummaryResponse::class)))]),
+        ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @GetMapping
+    fun list(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
+        @RequestParam(name = "status", required = false) status: String?,
+        @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
+        @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
+        @RequestParam(name = "limit", defaultValue = "50") limit: Int,
+        @RequestParam(name = "offset", defaultValue = "0") offset: Int,
+    ): ResponseEntity<List<WorkoutSummaryResponse>>
+
+    @Operation(summary = "Create a scheduled workout or start one now")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Profile required", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid workout", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @PostMapping
+    fun create(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @RequestBody body: CreateWorkoutRequest): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Get a workout")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @GetMapping("/{workoutId}")
+    fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Update workout metadata")
+    @PutMapping("/{workoutId}")
+    fun updateMetadata(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @RequestBody body: UpdateWorkoutRequest,
+    ): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Delete a workout")
+    @DeleteMapping("/{workoutId}")
+    fun delete(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<Void>
+
+    @Operation(summary = "Replace the workout plan")
+    @PutMapping("/{workoutId}/plan")
+    fun replacePlan(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @RequestBody body: ReplaceWorkoutPlanRequest,
+    ): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Start a scheduled workout")
+    @PostMapping("/{workoutId}/start")
+    fun start(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Select an exercise")
+    @PostMapping("/{workoutId}/exercise-executions")
+    fun selectExercise(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @RequestBody body: SelectWorkoutExerciseRequest,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Change a selected exercise")
+    @PatchMapping("/{workoutId}/exercise-executions/{executionId}")
+    fun changeSelectedExercise(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable executionId: UUID, @RequestBody body: ChangeSelectedExerciseRequest,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Update exercise execution notes")
+    @PutMapping("/{workoutId}/exercise-executions/{executionId}/notes")
+    fun updateExecutionNotes(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable executionId: UUID, @RequestBody body: UpdateExecutionNotesRequest,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Cancel a pending exercise selection")
+    @DeleteMapping("/{workoutId}/exercise-executions/{executionId}")
+    fun cancelExerciseSelection(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable executionId: UUID,
+    ): ResponseEntity<Void>
+
+    @Operation(summary = "Correct a skipped exercise after completion")
+    @PostMapping("/{workoutId}/exercise-executions/{executionId}/correct-skip")
+    fun correctSkippedExercise(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable executionId: UUID, @RequestBody body: CorrectSkippedExerciseRequest,
+    ): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Skip a planned exercise")
+    @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/skip")
+    fun skipExercise(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable plannedExerciseId: UUID,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Record a set")
+    @PostMapping("/{workoutId}/exercise-executions/{executionId}/sets")
+    fun recordSet(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable executionId: UUID, @RequestBody body: SetExecutionRequest,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Update a recorded set")
+    @PutMapping("/{workoutId}/set-executions/{setId}")
+    fun updateSet(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable setId: UUID, @RequestBody body: SetExecutionRequest,
+    ): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Delete a recorded set")
+    @DeleteMapping("/{workoutId}/set-executions/{setId}")
+    fun deleteSet(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @PathVariable setId: UUID,
+    ): ResponseEntity<Void>
+
+    @Operation(summary = "Preview remaining planned exercises and sets")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Completion preview", content = [Content(schema = Schema(implementation = CompletionPreviewResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @GetMapping("/{workoutId}/completion-preview")
+    fun completionPreview(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+    ): ResponseEntity<CompletionPreviewResponse>
+
+    @Operation(summary = "Finish a workout")
+    @PostMapping("/{workoutId}/finish")
+    fun finish(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @RequestBody body: FinishWorkoutRequest,
+    ): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Correct workout finish time")
+    @PutMapping("/{workoutId}/finish-time")
+    fun correctFinishTime(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
+        @RequestBody body: CorrectWorkoutFinishTimeRequest,
+    ): ResponseEntity<WorkoutResponse>
+}

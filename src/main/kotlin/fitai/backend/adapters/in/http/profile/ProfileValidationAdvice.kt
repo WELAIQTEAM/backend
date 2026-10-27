@@ -11,5 +11,5 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 class ProfileValidationAdvice {
     @ExceptionHandler(MethodArgumentNotValidException::class, HttpMessageNotReadableException::class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-    fun invalidInput(): ProfileErrorResponse = ProfileErrorResponse("Invalid profile input")
+    fun invalidInput(ex: Exception): ProfileErrorResponse = ProfileErrorResponse("Invalid profile input")
 }

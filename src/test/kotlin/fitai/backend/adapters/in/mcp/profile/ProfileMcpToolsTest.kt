@@ -1,5 +1,7 @@
 package fitai.backend.adapters.`in`.mcp.profile
 
+import fitai.backend.adapters.`in`.profile.SaveProfileResponse
+import fitai.backend.adapters.`in`.profile.UserProfileResponse
 import fitai.backend.core.application.commands.profile.SaveProfileHandler
 import fitai.backend.core.application.queries.profile.GetProfileQuery
 import fitai.backend.core.domain.model.profile.UserProfile
@@ -33,13 +35,9 @@ class ProfileMcpToolsTest {
         val profiles = MemoryProfiles()
         val tools = tools(profiles)
         asUser("logto-1") {
-            assertEquals(mapOf("id" to "logto-1"), tools.saveProfile("female", 65, 18, 45, 70))
+            assertEquals(SaveProfileResponse("logto-1"), tools.saveProfile("female", 65, 18, 45, 70))
             val result = tools.getProfile()
-            assertEquals(false, result.containsKey("user_id"))
-            val profile = result["profile"] as Map<*, *>
-            assertEquals("logto-1", profile["id"])
-            assertEquals(65, profile["weight_kg"])
-            assertEquals(18, profile["max_push_ups"])
+            assertEquals(UserProfileResponse("logto-1", "female", 65, 18, 45, 70), result)
         }
         asUser("logto-2") {
             assertThrows(IllegalStateException::class.java) { tools.getProfile() }

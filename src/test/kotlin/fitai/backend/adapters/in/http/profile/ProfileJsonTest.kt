@@ -18,10 +18,9 @@ class ProfileJsonTest {
     @Test
     fun `response uses snake case in JSON`() {
         val json = mapper.writeValueAsString(
-            ProfileResponse(UserProfileResponse("logto-1", "female", 65, 18, 45, 70)),
+            UserProfileResponse("logto-1", "female", 65, 18, 45, 70),
         )
 
-        assertTrue(json.contains("\"profile\":{"))
         assertTrue(json.contains("\"id\":\"logto-1\""))
         assertFalse(json.contains("\"user_id\""))
         assertTrue(json.contains("\"weight_kg\":65"))

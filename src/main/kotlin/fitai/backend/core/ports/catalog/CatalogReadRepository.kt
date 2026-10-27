@@ -1,0 +1,12 @@
+package fitai.backend.core.ports.catalog
+
+import fitai.backend.core.application.queries.catalog.*
+import java.util.UUID
+
+interface CatalogReadRepository {
+    fun categories(): List<CategoryView>
+    fun muscles(): List<MuscleView>
+    fun exercises(search: ExerciseSearch): List<ExerciseSummaryView>
+    fun exercise(id: UUID): ExerciseDetailView?
+    fun alternatives(id: UUID): List<ExerciseAlternativeView>?
+}

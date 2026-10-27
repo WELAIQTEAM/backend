@@ -2,7 +2,6 @@ package fitai.backend.core.application.profile
 
 import fitai.backend.adapters.`in`.http.profile.ProfileController
 import fitai.backend.adapters.`in`.http.profile.ProfileErrorResponse
-import fitai.backend.adapters.`in`.http.profile.ProfileResponse
 import fitai.backend.adapters.`in`.http.profile.SaveProfileRequest
 import fitai.backend.adapters.`in`.http.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.http.profile.UserProfileResponse
@@ -32,9 +31,9 @@ class ProfileFlowTest {
     private fun profile(controller: ProfileController, jwt: Jwt): UserProfileResponse {
         val response = controller.get(jwt)
         assertEquals(200, response.statusCode.value())
-        val body = response.body as ProfileResponse
-        assertEquals(jwt.subject, body.profile.id)
-        return body.profile
+        val body = response.body as UserProfileResponse
+        assertEquals(jwt.subject, body.id)
+        return body
     }
 
     private fun token(subject: String): Jwt = Jwt.withTokenValue("test")

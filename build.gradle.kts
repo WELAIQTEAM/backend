@@ -31,6 +31,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm:0.5.2")
     implementation("org.springaicommunity:mcp-server-security-spring-boot:0.1.14")
     implementation("org.springframework.ai:spring-ai-starter-mcp-server-webmvc")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0")

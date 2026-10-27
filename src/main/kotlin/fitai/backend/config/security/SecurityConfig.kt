@@ -83,6 +83,11 @@ class SecurityConfig(
                 OAuth2TokenValidatorResult.success()
             }
         }
-        return DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), requiredClaims)
+        // Logto API access tokens use typ=at+jwt, not the generic typ=JWT.
+        val accessToken = JwtValidators.createAtJwtValidator()
+            .issuer(issuer)
+            .audience(expectedAudience)
+            .build()
+        return DelegatingOAuth2TokenValidator(accessToken, requiredClaims)
     }
 }

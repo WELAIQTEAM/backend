@@ -1,0 +1,3 @@
+fitai:
+  http:
+    log-body: true

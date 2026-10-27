@@ -17,6 +17,7 @@ class SecurityConfigTest {
         subject: String = "logto-1",
         tokenIssuer: String = issuer,
         tokenAudience: String = audience,
+        tokenType: String = "at+jwt",
         issuedAt: Instant? = Instant.now().minusSeconds(5),
         expiresAt: Instant? = Instant.now().plusSeconds(60),
     ): Jwt {
@@ -24,10 +25,16 @@ class SecurityConfigTest {
             "iss" to tokenIssuer,
             "sub" to subject,
             "aud" to listOf(tokenAudience),
+            "jti" to "test-token-id",
+            "client_id" to "test-client-id",
         )
         if (issuedAt != null) claims["iat"] = issuedAt
         if (expiresAt != null) claims["exp"] = expiresAt
-        return Jwt.withTokenValue("test").header("alg", "RS256").claims { it.putAll(claims) }.build()
+        return Jwt.withTokenValue("test")
+            .header("alg", "RS256")
+            .header("typ", tokenType)
+            .claims { it.putAll(claims) }
+            .build()
     }
 
     @Test
@@ -42,6 +49,12 @@ class SecurityConfigTest {
         assertTrue(validator.validate(token(subject = "")).hasErrors())
         assertTrue(validator.validate(token(issuedAt = null)).hasErrors())
         assertTrue(validator.validate(token(expiresAt = null)).hasErrors())
+    }
+
+    @Test
+    fun `API accepts access token type and rejects generic JWT type`() {
+        assertFalse(validator.validate(token(tokenType = "at+jwt")).hasErrors())
+        assertTrue(validator.validate(token(tokenType = "JWT")).hasErrors())
     }
 
     @Test

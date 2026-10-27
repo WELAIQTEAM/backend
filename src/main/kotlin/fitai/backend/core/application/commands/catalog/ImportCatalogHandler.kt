@@ -23,7 +23,8 @@ class ImportCatalogHandler(private val repository: CatalogRepository) {
                 item.alternativeIds, item.alternativeSourceIds,
             )
             val existing = repository.findForImport(item.id, item.sourceId)
-            val result = if (existing == null) Exercise.create(item.id, definition) else existing.update(definition)
+            val result = existing?.update(definition) ?: Exercise.create(item.id, definition)
+
             when (result) {
                 is DomainResult.Success -> result.value
                 is DomainResult.Failure -> throw CatalogRuleViolation(result.error.message)

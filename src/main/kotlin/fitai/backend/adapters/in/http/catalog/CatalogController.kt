@@ -9,17 +9,19 @@ import fitai.backend.core.application.commands.catalog.ExerciseImport
 import fitai.backend.core.application.commands.catalog.ExerciseMuscleImport
 import fitai.backend.core.application.commands.catalog.ImportCatalogHandler
 import fitai.backend.core.application.commands.catalog.MuscleImport
-import io.swagger.v3.oas.annotations.Operation
+import fitai.backend.core.application.queries.catalog.CatalogQueries
+import fitai.backend.core.application.queries.catalog.ExerciseSearch
+import fitai.backend.core.application.queries.catalog.ExerciseSummaryView
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.ExceptionHandler
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -51,11 +53,11 @@ data class CatalogImportRequest(
 data class CatalogErrorResponse(val detail: String)
 
 @RestController
-@RequestMapping("/api/v1/admin/catalog")
-class CatalogController(private val importCatalog: ImportCatalogHandler) {
-    @Operation(summary = "Import exercise catalog (temporarily public)")
-    @PostMapping("/import")
-    fun import(@RequestBody request: CatalogImportRequest): CatalogImportResult {
+class CatalogController(
+    private val importCatalog: ImportCatalogHandler,
+    private val queries: CatalogQueries,
+) : CatalogApi {
+    override fun import(request: CatalogImportRequest): CatalogImportResult {
         return importCatalog.handle(
             CatalogImportCommand(
                 request.categories.map { CategoryImport(it.id, it.name, it.parentCategoryId) },
@@ -70,6 +72,30 @@ class CatalogController(private val importCatalog: ImportCatalogHandler) {
                 },
             ),
         )
+    }
+
+    override fun categories(jwt: Jwt) = queries.categories()
+
+    override fun muscles(jwt: Jwt) = queries.muscles()
+
+    override fun exercises(
+        jwt: Jwt, q: String?, categoryId: Int?, muscleId: Int?, measurementType: String?, limit: Int, offset: Int,
+    ): List<ExerciseSummaryView> {
+        require(limit in 1..100 && offset >= 0 &&
+            (measurementType == null || measurementType in MEASUREMENT_TYPES)) { "Invalid exercise search" }
+        return queries.exercises(ExerciseSearch(q, categoryId, muscleId, measurementType, limit, offset))
+    }
+
+    override fun exercise(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
+        queries.exercise(exerciseId)?.let { ResponseEntity.ok(it) }
+            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(CatalogErrorResponse("Resource not found"))
+
+    override fun alternatives(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
+        queries.alternatives(exerciseId)?.let { ResponseEntity.ok(it) }
+            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(CatalogErrorResponse("Resource not found"))
+
+    companion object {
+        private val MEASUREMENT_TYPES = setOf("reps", "reps_weight", "duration", "distance_duration")
     }
 }
 
@@ -90,4 +116,8 @@ class CatalogAdvice {
     @ExceptionHandler(DataIntegrityViolationException::class)
     @ResponseStatus(HttpStatus.CONFLICT)
     fun integrity() = CatalogErrorResponse("Constraint conflict")
+
+    @ExceptionHandler(IllegalArgumentException::class, MethodArgumentTypeMismatchException::class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+    fun invalidQuery() = CatalogErrorResponse("Invalid catalog query")
 }

@@ -1,0 +1,208 @@
+package fitai.backend.adapters.out.postgres.workout
+
+import fitai.backend.core.domain.model.catalog.MeasurementType
+import fitai.backend.core.application.commands.workout.*
+import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
+import fitai.backend.core.domain.model.workout.PlannedSetDraft
+import fitai.backend.core.domain.model.workout.SetOutcome
+import fitai.backend.core.domain.model.workout.SetValues
+import fitai.backend.core.domain.model.workout.Workout
+import fitai.backend.core.ports.workout.WorkoutReadRepository
+import fitai.backend.core.ports.workout.WorkoutRepository
+import fitai.backend.shared.domain.DomainResult
+import fitai.backend.shared.domain.getOrThrow
+import jakarta.persistence.EntityManager
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.http.MediaType
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "WORKOUT_INTEGRATION_DB_URL", matches = "jdbc:postgresql:.*")
+@Transactional
+class WorkoutJpaIntegrationTest {
+    @Autowired lateinit var workouts: WorkoutRepository
+    @Autowired lateinit var reads: WorkoutReadRepository
+    @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var em: EntityManager
+    @Autowired lateinit var commands: WorkoutCommandHandler
+    @Autowired lateinit var mvc: MockMvc
+
+    @Test
+    fun `controller inherits HTTP mappings and parameter annotations from API interface`() {
+        val userId = "workout-http-${UUID.randomUUID()}"
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        mvc.perform(post("/api/v1/workouts")
+            .with(jwt().jwt { it.subject(userId) })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"title":"Strength","scheduled_date":"2025-01-01"}"""))
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.title").value("Strength"))
+
+        mvc.perform(get("/api/v1/workouts")
+            .with(jwt().jwt { it.subject(userId) })
+            .param("limit", "10"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].title").value("Strength"))
+
+        mvc.perform(post("/api/v1/workouts")
+            .with(jwt().jwt { it.subject(userId) })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"title":"Invalid","scheduled_date":"2025-99-99"}"""))
+            .andExpect(status().isUnprocessableContent)
+    }
+
+    @Test
+    fun `commands validate catalog ownership and persist completed workout`() {
+        val userId = "workout-command-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (?, 'Command verification')", 919_002)
+        jdbc.update(
+            "insert into exercises(id, category_id, name, measurement_type) values (?, ?, 'Press', 'reps_weight')",
+            exerciseId, 919_002,
+        )
+
+        val workoutId = commands.create(CreateWorkoutCommand(
+            userId, "Strength", LocalDate.of(2025, 1, 1),
+        )).getOrThrow()
+        assertNull(workouts.findForUpdate("another-user", workoutId))
+        val missingExercise = commands.replacePlan(ReplaceWorkoutPlanCommand(
+            userId, workoutId, listOf(PlannedExerciseCommand(UUID.randomUUID())),
+        ))
+        assertEquals("workout.exercise.not_found", (missingExercise as DomainResult.Failure).error.code)
+        assertEquals(0, reads.findById(userId, workoutId)!!.plan.size)
+
+        commands.replacePlan(ReplaceWorkoutPlanCommand(userId, workoutId, listOf(
+            PlannedExerciseCommand(exerciseId, sets = listOf(
+                PlannedSetDraft(minReps = 8, maxReps = 10, targetWeightKg = BigDecimal("50")),
+            )),
+        ))).getOrThrow()
+        val plan = reads.findById(userId, workoutId)!!.plan.single()
+        commands.start(WorkoutByIdCommand(userId, workoutId)).getOrThrow()
+        val executionId = commands.selectExercise(SelectWorkoutExerciseCommand(
+            userId, workoutId, exerciseId, plan.id,
+        )).getOrThrow()
+        val setId = commands.recordSet(RecordWorkoutSetCommand(
+            userId, workoutId, executionId,
+            SetValues(SetOutcome.PERFORMED, plan.sets.single().id, reps = 8, weightKg = BigDecimal("50")),
+        )).getOrThrow()
+        commands.finish(FinishWorkoutCommand(userId, workoutId)).getOrThrow()
+        assertEquals("finished", reads.findById(userId, workoutId)!!.summary.status)
+        assertEquals(setId, reads.findById(userId, workoutId)!!.executions.single().sets.single().id)
+    }
+
+    @Test
+    fun `migrated schema persists and reloads the complete workout graph`() {
+        val userId = "workout-test-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update(
+            "insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId,
+        )
+        jdbc.update("insert into exercise_categories(id, name) values (?, 'Verification')", 919_001)
+        jdbc.update(
+            "insert into exercises(id, category_id, name, measurement_type) values (?, ?, 'Press', 'reps_weight')",
+            exerciseId, 919_001,
+        )
+
+        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workouts.save(workout)
+        workout.replacePlan(listOf(PlannedExerciseDraft(
+            exerciseId, MeasurementType.REPS_WEIGHT,
+            sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10, targetWeightKg = BigDecimal("60"))),
+        ))).getOrThrow()
+        workouts.save(workout)
+        em.flush()
+        em.clear()
+
+        val originalPlanId = reads.findById(userId, workout.id)!!.plan.single().id
+        val editable = workouts.findForUpdate(userId, workout.id)!!
+        editable.replacePlan(listOf(PlannedExerciseDraft(
+            exerciseId, MeasurementType.REPS_WEIGHT,
+            sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10, targetWeightKg = BigDecimal("60"))),
+        ))).getOrThrow()
+        workouts.save(editable)
+        em.flush()
+        em.clear()
+        assertEquals(0, jdbc.queryForObject(
+            "select count(*) from planned_exercises where id = ?", Int::class.java, originalPlanId,
+        ))
+
+        val planned = reads.findById(userId, workout.id)!!
+        assertEquals(BigDecimal("60.00"), planned.plan.single().sets.single().targetWeightKg)
+        val planId = planned.plan.single().id
+        val targetId = planned.plan.single().sets.single().id
+        val reloaded = workouts.findForUpdate(userId, workout.id)!!
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        reloaded.start(start).getOrThrow()
+        val executionId = reloaded.selectExercise(exerciseId, planId).getOrThrow()
+        reloaded.recordSet(
+            executionId,
+            SetValues(SetOutcome.PERFORMED, targetId, reps = 8, weightKg = BigDecimal("55")),
+        ).getOrThrow()
+        reloaded.finishWithSkips(start.plusSeconds(1800), false, emptyList(), emptyList()).getOrThrow()
+        workouts.save(reloaded)
+        em.flush()
+        em.clear()
+
+        val restored = workouts.findForUpdate(userId, workout.id)!!
+        assertNotNull(restored.finishedAt)
+        val recordedId = restored.exerciseExecutions.single().sets.single().id
+        restored.updateSet(
+            recordedId,
+            SetValues(SetOutcome.PERFORMED, reps = 8, weightKg = BigDecimal("57")),
+        ).getOrThrow()
+        workouts.save(restored)
+        em.flush()
+        em.clear()
+        assertEquals(
+            BigDecimal("57.00"),
+            workouts.findForUpdate(userId, workout.id)!!.exerciseExecutions.single().sets.single().actualValues?.weightKg,
+        )
+        assertEquals("finished", reads.findById(userId, workout.id)!!.summary.status)
+        assertEquals(emptyList<UUID>(), reads.completionPreview(userId, workout.id)!!.exercises)
+        assertEquals(1, reads.list(userId, "finished", null, null, 50, 0).size)
+        assertNull(reads.findById("another-user", workout.id))
+
+        val removable = Workout.schedule(userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()
+        removable.replacePlan(listOf(PlannedExerciseDraft(
+            exerciseId, MeasurementType.REPS_WEIGHT,
+            sets = listOf(PlannedSetDraft(minReps = 1, maxReps = 1)),
+        ))).getOrThrow()
+        workouts.save(removable)
+        em.flush()
+        em.clear()
+        workouts.delete(workouts.findForUpdate(userId, removable.id)!!)
+        em.flush()
+        em.clear()
+        assertNull(reads.findById(userId, removable.id))
+    }
+
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun datasource(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { System.getenv("WORKOUT_INTEGRATION_DB_URL") }
+        }
+    }
+}

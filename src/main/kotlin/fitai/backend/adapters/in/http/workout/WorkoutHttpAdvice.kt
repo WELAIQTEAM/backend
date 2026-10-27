@@ -1,0 +1,39 @@
+package fitai.backend.adapters.`in`.http.workout
+
+import fitai.backend.shared.domain.DomainError
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+
+@RestControllerAdvice(assignableTypes = [WorkoutController::class])
+class WorkoutHttpAdvice {
+    @ExceptionHandler(WorkoutHttpException::class)
+    fun domainFailure(exception: WorkoutHttpException): ResponseEntity<WorkoutErrorResponse> =
+        ResponseEntity.status(status(exception.error)).body(WorkoutErrorResponse(exception.error.message))
+
+    @ExceptionHandler(
+        IllegalArgumentException::class,
+        MethodArgumentTypeMismatchException::class,
+        MissingServletRequestParameterException::class,
+        HttpMessageNotReadableException::class,
+        MethodArgumentNotValidException::class,
+    )
+    fun invalidInput(): ResponseEntity<WorkoutErrorResponse> =
+        ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(WorkoutErrorResponse("Invalid workout request"))
+
+    private fun status(error: DomainError): HttpStatus = when {
+        error.code.endsWith(".not_found") -> HttpStatus.NOT_FOUND
+        error.code.endsWith(".invalid") || error.code in setOf(
+            "workout.user_id.required", "workout.completion.empty", "workout.correction.no_performed_set",
+            "workout.correction.incomplete_plan", "workout.set.wrong_plan", "workout.set.replacement_plan",
+            "workout.time.before_start", "workout.target.negative_or_inverted", "workout.target.measurement_type",
+            "workout.actual.negative", "workout.actual.measurement_type", "workout.actual.not_performed",
+        ) -> HttpStatus.UNPROCESSABLE_CONTENT
+        else -> HttpStatus.CONFLICT
+    }
+}
