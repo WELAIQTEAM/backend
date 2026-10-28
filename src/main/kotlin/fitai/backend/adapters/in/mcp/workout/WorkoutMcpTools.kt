@@ -6,7 +6,9 @@ import fitai.backend.adapters.`in`.mcp.parseMcpUuid
 import fitai.backend.adapters.`in`.mcp.valueOrThrowMcp
 import fitai.backend.core.application.commands.workout.*
 import fitai.backend.core.application.queries.profile.GetProfileQuery
+import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import fitai.backend.core.application.queries.workout.*
+import fitai.backend.shared.domain.fold
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
@@ -15,15 +17,16 @@ import java.time.Instant
 @Component
 class WorkoutMcpTools(
     private val commands: WorkoutCommandHandler,
-    private val listWorkouts: ListWorkoutsQuery,
-    private val getWorkout: GetWorkoutQuery,
-    private val getCompletionPreview: GetCompletionPreviewQuery,
-    private val getProfile: GetProfileQuery,
+    private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
+    private val listWorkouts: ListWorkoutsQueryHandler,
+    private val getWorkout: GetWorkoutQueryHandler,
+    private val getCompletionPreview: GetCompletionPreviewQueryHandler,
+    private val getProfile: GetProfileQueryHandler,
 ) : WorkoutMcpApi {
     @McpTool(name = "list_workouts", description = "List the authenticated user's workouts.")
     override fun listWorkouts(@McpToolParam(required = false) status: String?, @McpToolParam(description = "Maximum 100 results") limit: Int): List<WorkoutSummaryResponse> {
         val userId = workoutUserId()
-        return listWorkouts.handle(userId, ListWorkoutsFilter(status = status, limit = limit.coerceIn(1, 100))).map { it.toHttp() }
+        return listWorkouts.handle(ListWorkoutsQuery(userId = userId, status = status, limit = limit.coerceIn(1, 100))).valueOrThrowMcp().map { it.toHttp() }
     }
 
     @McpTool(name = "get_workout", description = "Get a workout plan and recorded results.")
@@ -32,14 +35,14 @@ class WorkoutMcpTools(
     @McpTool(name = "schedule_workout", description = "Schedule one workout for a calendar date in YYYY-MM-DD format.")
     override fun scheduleWorkout(title: String, scheduledDate: String): WorkoutResponse {
         val userId = workoutUserId()
-        val id = commands.create(CreateWorkoutCommand(userId, title, parseWorkoutDate(scheduledDate), false)).valueOrThrowMcp()
+        val id = createWorkoutCommandHandler.create(CreateWorkoutCommand(userId, title, parseWorkoutDate(scheduledDate), false)).valueOrThrowMcp()
         return workoutResponse(id)
     }
 
     @McpTool(name = "start_unplanned_workout", description = "Start a workout now without a plan.")
     override fun startUnplannedWorkout(title: String): WorkoutResponse {
         val userId = workoutUserId()
-        val id = commands.create(CreateWorkoutCommand(userId, title, null, true)).valueOrThrowMcp()
+        val id = createWorkoutCommandHandler.create(CreateWorkoutCommand(userId, title, null, true)).valueOrThrowMcp()
         return workoutResponse(id)
     }
 
@@ -112,7 +115,7 @@ class WorkoutMcpTools(
     }
 
     @McpTool(name = "preview_workout_completion", description = "Show planned exercises and sets still awaiting a result.")
-    override fun previewWorkoutCompletion(workoutId: String): CompletionPreviewResponse = getCompletionPreview.handle(workoutUserId(), parseMcpUuid(workoutId, "workout_id"))?.toHttp()
+    override fun previewWorkoutCompletion(workoutId: String): CompletionPreviewResponse = getCompletionPreview.handle(GetCompletionPreviewQuery(workoutUserId(), parseMcpUuid(workoutId, "workout_id")))?.toHttp()
         ?: error("Workout not found")
 
     @McpTool(name = "finish_workout", description = "Finish a workout with exact skipped IDs from the completion preview.")
@@ -133,11 +136,14 @@ class WorkoutMcpTools(
 
     private fun workoutUserId(): String {
         val userId = currentMcpUserId()
-        if (getProfile.handle(userId).profile == null) error("Create your profile before using workouts")
+        getProfile.handle(GetProfileQuery(userId)).fold(
+            onSuccess = { },
+            onFailure = { error("Create your profile before using workouts") },
+        )
         return userId
     }
 
-    private fun workoutResponse(id: java.util.UUID): WorkoutResponse = getWorkout.handle(workoutUserId(), id)?.toHttp() ?: error("Workout not found")
+    private fun workoutResponse(id: java.util.UUID): WorkoutResponse = getWorkout.handle(GetWorkoutQuery(workoutUserId(), id))?.toHttp() ?: error("Workout not found")
 }
 
 private fun parseWorkoutDate(value: String): java.time.LocalDate = try {

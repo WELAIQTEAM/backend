@@ -1,9 +1,9 @@
 package fitai.backend.adapters.`in`.http.profile
 
 import fitai.backend.core.application.commands.profile.SaveProfileCommand
-import fitai.backend.core.application.commands.profile.SaveProfileHandler
+import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
 import fitai.backend.core.application.queries.profile.GetProfileQuery
-import fitai.backend.shared.domain.DomainResult
+import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import fitai.backend.shared.domain.fold
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -12,44 +12,42 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 class ProfileController(
-    private val getProfile: GetProfileQuery,
-    private val saveProfile: SaveProfileHandler,
+    private val getProfileQueryHandler: GetProfileQueryHandler,
+    private val saveProfileCommandHandler: SaveProfileCommandHandler,
 ) : ProfileApi {
-    override fun get(jwt: Jwt): ResponseEntity<Any> {
+    override fun get(jwt: Jwt): ResponseEntity<UserProfileResponse> {
         val userId = requireNotNull(jwt.subject)
-        val result = getProfile.handle(userId)
-        val profile = result.profile
-            ?: return ResponseEntity.status(404).body(ProfileErrorResponse("Profile not found"))
-        val response =
-            UserProfileResponse(
-                profile.id,
-                profile.gender,
-                profile.weightKg,
-                profile.maxPushUps,
-                profile.benchPressKg,
-                profile.squatKg,
-            )
 
-        return ResponseEntity.ok(response)
+        return getProfileQueryHandler.handle(GetProfileQuery(userId = userId))
+            .fold(
+                onSuccess = {
+                    ResponseEntity.ok(
+                        UserProfileResponse(it.id, it.gender, it.weightKg, it.maxPushUps, it.benchPressKg, it.squatKg)
+                    )
+                },
+                onFailure = {
+                    throw ProfileHttpException(HttpStatus.NOT_FOUND, it.message)
+                }
+            )
     }
 
-    override fun put(jwt: Jwt, body: SaveProfileRequest): ResponseEntity<Any> {
+    override fun put(jwt: Jwt, body: SaveProfileRequest): ResponseEntity<SaveProfileResponse> {
         val userId = requireNotNull(jwt.subject)
-        return saveProfile.handle(
-            SaveProfileCommand(
-                userId,
-                body.gender,
-                body.weightKg,
-                body.maxPushUps,
-                body.benchPressKg,
-                body.squatKg,
-            )
-        ).fold(
+        val command = SaveProfileCommand(
+            userId = userId,
+            gender = body.gender,
+            weightKg = body.weightKg,
+            maxPushUps = body.maxPushUps,
+            benchPressKg = body.benchPressKg,
+            squatKg = body.squatKg,
+        )
+
+        return saveProfileCommandHandler.handle(command).fold(
             onSuccess = {
                 ResponseEntity.ok(SaveProfileResponse(it))
             },
             onFailure = {
-                ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ProfileErrorResponse(it.message))
+                throw ProfileHttpException(HttpStatus.UNPROCESSABLE_CONTENT, it.message)
             }
         )
     }

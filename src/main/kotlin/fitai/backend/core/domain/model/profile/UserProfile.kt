@@ -4,15 +4,6 @@ import fitai.backend.shared.domain.Entity
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
 
-enum class Gender(val wireValue: String) {
-    MALE("male"),
-    FEMALE("female");
-
-    companion object {
-        fun fromWire(value: String): Gender? = entries.firstOrNull { it.wireValue == value }
-    }
-}
-
 /** A persisted profile means that the user has completed onboarding. */
 class UserProfile(
     id: String,
@@ -43,17 +34,24 @@ class UserProfile(
                 return DomainResult.failure(DomainError("profile.user_id.required", "User ID is required"))
             }
             val parsedGender = Gender.fromWire(gender)
-                ?: return DomainResult.failure(DomainError("profile.gender.invalid", "Gender must be male or female"))
+                ?: return DomainResult.failure(
+                    DomainError("profile.gender.invalid", "Gender must be male or female")
+                )
             if (weightKg !in 20..400) {
-                return DomainResult.failure(DomainError("profile.weight_kg.out_of_range", "Weight must be 20–400 kg"))
+                return DomainResult.failure(
+                    DomainError("profile.weight_kg.out_of_range", "Weight must be 20–400 kg")
+                )
             }
-            for ((name, value) in listOf(
+            val values = listOf(
                 "max_push_ups" to maxPushUps,
                 "bench_press_kg" to benchPressKg,
                 "squat_kg" to squatKg,
-            )) {
+            )
+            for ((name, value) in values) {
                 if (value != null && value !in 0..1000) {
-                    return DomainResult.failure(DomainError("profile.$name.out_of_range", "$name must be 0–1000"))
+                    return DomainResult.failure(
+                        DomainError("profile.$name.out_of_range", "$name must be 0–1000")
+                    )
                 }
             }
             return DomainResult.success(

@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-class SaveProfileHandler(private val profiles: ProfileRepository) {
+class SaveProfileCommandHandler(
+    private val profileRepository: ProfileRepository
+) {
     @Transactional
     fun handle(command: SaveProfileCommand): DomainResult<String> {
         return UserProfile.create(
@@ -20,7 +22,7 @@ class SaveProfileHandler(private val profiles: ProfileRepository) {
             command.squatKg,
         ).fold(
             onSuccess = {
-                profiles.save(it)
+                profileRepository.save(it)
                 DomainResult.success(it.id)
             },
             onFailure = {

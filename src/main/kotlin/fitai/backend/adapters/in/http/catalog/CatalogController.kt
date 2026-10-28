@@ -7,11 +7,12 @@ import fitai.backend.core.application.commands.catalog.CatalogRuleViolation
 import fitai.backend.core.application.commands.catalog.CategoryImport
 import fitai.backend.core.application.commands.catalog.ExerciseImport
 import fitai.backend.core.application.commands.catalog.ExerciseMuscleImport
-import fitai.backend.core.application.commands.catalog.ImportCatalogHandler
+import fitai.backend.core.application.commands.catalog.ImportCatalogCommandHandler
 import fitai.backend.core.application.commands.catalog.MuscleImport
 import fitai.backend.core.application.queries.catalog.CatalogQueries
 import fitai.backend.core.application.queries.catalog.ExerciseSearch
 import fitai.backend.core.application.queries.catalog.ExerciseSummaryView
+import fitai.backend.shared.domain.fold
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -54,7 +55,7 @@ data class CatalogErrorResponse(val detail: String)
 
 @RestController
 class CatalogController(
-    private val importCatalog: ImportCatalogHandler,
+    private val importCatalog: ImportCatalogCommandHandler,
     private val queries: CatalogQueries,
 ) : CatalogApi {
     override fun import(request: CatalogImportRequest): CatalogImportResult {
@@ -71,6 +72,12 @@ class CatalogController(
                     )
                 },
             ),
+        ).fold(
+            onSuccess = { it },
+            onFailure = {
+                if (it.code == "catalog.import.conflict") throw CatalogConflict(it.message)
+                throw CatalogRuleViolation(it.message)
+            },
         )
     }
 

@@ -1,6 +1,6 @@
 package fitai.backend.core.domain.model.workout
 
-import fitai.backend.core.domain.model.catalog.MeasurementType
+import fitai.backend.core.domain.model.exercise.MeasurementType
 import java.math.BigDecimal
 import java.util.UUID
 

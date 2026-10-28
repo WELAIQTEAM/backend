@@ -1,5 +1,10 @@
 package fitai.backend.core.domain.model.catalog
 
+import fitai.backend.core.domain.model.exercise.CategoryInput
+import fitai.backend.core.domain.model.exercise.Exercise
+import fitai.backend.core.domain.model.exercise.ExerciseCategory
+import fitai.backend.core.domain.model.exercise.Muscle
+import fitai.backend.core.domain.model.exercise.MuscleInput
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
 

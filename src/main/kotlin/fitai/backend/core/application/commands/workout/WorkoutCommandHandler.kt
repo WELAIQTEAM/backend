@@ -20,22 +20,6 @@ class WorkoutCommandHandler(
     private val exercises: WorkoutExerciseCatalog,
     private val clock: Clock,
 ) {
-    fun create(command: CreateWorkoutCommand): DomainResult<UUID> {
-        if (profiles.findById(command.userId) == null) return failure("profile.required", "Create your profile before using workouts")
-        if ((command.scheduledDate != null) == command.startNow) {
-            return failure("date_or_start.invalid", "Choose scheduledDate or startNow")
-        }
-        val result = if (command.startNow) {
-            Workout.startUnplanned(command.userId, command.title, clock.instant())
-        } else {
-            Workout.schedule(command.userId, command.title, command.scheduledDate!!)
-        }
-        if (result is DomainResult.Success) workouts.save(result.value)
-        return when (result) {
-            is DomainResult.Success -> DomainResult.Success(result.value.id)
-            is DomainResult.Failure -> result
-        }
-    }
 
     fun updateMetadata(command: UpdateWorkoutMetadataCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) {

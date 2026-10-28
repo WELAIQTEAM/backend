@@ -1,4 +1,4 @@
-package fitai.backend.adapters.out.postgres.profile
+package fitai.backend.adapters.out.postgres.profile.model
 
 import fitai.backend.core.domain.model.profile.Gender
 import fitai.backend.core.domain.model.profile.UserProfile

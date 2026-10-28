@@ -1,6 +1,6 @@
 package fitai.backend.adapters.out.postgres.workout
 
-import fitai.backend.core.domain.model.catalog.MeasurementType
+import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository

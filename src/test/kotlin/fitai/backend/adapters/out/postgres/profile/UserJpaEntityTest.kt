@@ -1,5 +1,6 @@
 package fitai.backend.adapters.out.postgres.profile
 
+import fitai.backend.adapters.out.postgres.profile.model.UserJpaEntity
 import fitai.backend.core.domain.model.profile.Gender
 import fitai.backend.core.domain.model.profile.UserProfile
 import org.junit.jupiter.api.Assertions.assertEquals

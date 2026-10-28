@@ -1,11 +1,11 @@
 package fitai.backend.adapters.`in`.mcp.profile
 
 import fitai.backend.core.application.commands.profile.SaveProfileCommand
-import fitai.backend.core.application.commands.profile.SaveProfileHandler
+import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
 import fitai.backend.core.application.queries.profile.GetProfileQuery
+import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import fitai.backend.adapters.`in`.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.profile.UserProfileResponse
-import fitai.backend.shared.domain.DomainResult
 import fitai.backend.shared.domain.fold
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component
 
 @Component
 class ProfileMcpTools(
-    private val getProfile: GetProfileQuery,
-    private val saveProfile: SaveProfileHandler,
+    private val getProfile: GetProfileQueryHandler,
+    private val saveProfile: SaveProfileCommandHandler,
 ) : ProfileMcpApi {
     @McpTool(
         name = "get_profile",
@@ -24,7 +24,10 @@ class ProfileMcpTools(
     )
     override fun getProfile(): UserProfileResponse {
         val userId = currentUserId()
-        val profile = getProfile.handle(userId).profile ?: error("Profile not found")
+        val profile = getProfile.handle(GetProfileQuery(userId)).fold(
+            onSuccess = { it },
+            onFailure = { error(it.message) },
+        )
         return UserProfileResponse(
             profile.id,
             profile.gender,

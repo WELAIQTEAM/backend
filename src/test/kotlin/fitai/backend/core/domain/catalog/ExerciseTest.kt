@@ -1,29 +1,28 @@
 package fitai.backend.core.domain.catalog
 
-import fitai.backend.core.domain.model.catalog.Exercise
-import fitai.backend.core.domain.model.catalog.ExerciseDefinition
-import fitai.backend.core.domain.model.catalog.MeasurementType
-import fitai.backend.core.domain.model.catalog.MuscleProfileInput
-import fitai.backend.core.domain.model.catalog.MuscleProfileKind
+import fitai.backend.core.domain.model.exercise.Exercise
+import fitai.backend.core.domain.model.exercise.input.ExerciseInput
+import fitai.backend.core.domain.model.exercise.MeasurementType
+import fitai.backend.core.domain.model.exercise.input.MuscleProfileInput
+import fitai.backend.core.domain.model.exercise.MuscleProfileKind
 import fitai.backend.shared.domain.DomainResult
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.util.UUID
 
 class ExerciseTest {
     private fun create(
         sourceId: Int? = 53001,
         measurementType: String = "reps_weight",
         muscles: List<MuscleProfileInput> = listOf(MuscleProfileInput(52001, "overview", BigDecimal("80.50"))),
-    ) = Exercise.create(definition = definition(sourceId, measurementType, muscles))
+    ) = Exercise.create(input = input(sourceId, measurementType, muscles))
 
-    private fun definition(
+    private fun input(
         sourceId: Int? = 53001,
         measurementType: String = "reps_weight",
         muscles: List<MuscleProfileInput> = listOf(MuscleProfileInput(52001, "overview", BigDecimal("80.50"))),
-    ) = ExerciseDefinition(
+    ) = ExerciseInput(
         sourceId = sourceId,
         categoryId = 51001,
         name = "Row",
@@ -52,7 +51,7 @@ class ExerciseTest {
     @Test
     fun `update retains aggregate identity and existing source ID`() {
         val original = (create() as DomainResult.Success).value
-        val updated = (original.update(definition(sourceId = null).copy(name = "Seated row")) as DomainResult.Success).value
+        val updated = (original.update(input(sourceId = null).copy(name = "Seated row")) as DomainResult.Success).value
 
         assertEquals(original.id, updated.id)
         assertEquals(original.sourceId, updated.sourceId)

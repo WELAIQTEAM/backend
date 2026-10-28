@@ -1,6 +1,6 @@
 package fitai.backend.adapters.out.postgres.workout
 
-import fitai.backend.core.domain.model.catalog.MeasurementType
+import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.core.application.commands.workout.*
 import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
 import fitai.backend.core.domain.model.workout.PlannedSetDraft
@@ -46,6 +46,7 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var jdbc: JdbcTemplate
     @Autowired lateinit var em: EntityManager
     @Autowired lateinit var commands: WorkoutCommandHandler
+    @Autowired lateinit var createWorkout: CreateWorkoutCommandHandler
     @Autowired lateinit var mvc: MockMvc
 
     @Test
@@ -83,7 +84,7 @@ class WorkoutJpaIntegrationTest {
             exerciseId, 919_002,
         )
 
-        val workoutId = commands.create(CreateWorkoutCommand(
+        val workoutId = createWorkout.create(CreateWorkoutCommand(
             userId, "Strength", LocalDate.of(2025, 1, 1),
         )).getOrThrow()
         assertNull(workouts.findForUpdate("another-user", workoutId))

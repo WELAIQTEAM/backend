@@ -1,16 +1,19 @@
 package fitai.backend.core.application.profile
 
 import fitai.backend.adapters.`in`.http.profile.ProfileController
+import fitai.backend.adapters.`in`.http.profile.ProfileHttpException
+import fitai.backend.adapters.`in`.http.profile.ProfileValidationAdvice
 import fitai.backend.adapters.`in`.http.profile.ProfileErrorResponse
 import fitai.backend.adapters.`in`.http.profile.SaveProfileRequest
 import fitai.backend.adapters.`in`.http.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.http.profile.UserProfileResponse
-import fitai.backend.core.application.commands.profile.SaveProfileHandler
-import fitai.backend.core.application.queries.profile.GetProfileQuery
+import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
+import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import fitai.backend.core.domain.model.profile.UserProfile
 import fitai.backend.core.ports.profile.ProfileRepository
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.security.oauth2.jwt.Jwt
 
@@ -26,12 +29,12 @@ class ProfileFlowTest {
     }
 
     private fun controller(profiles: MemoryProfiles) =
-        ProfileController(GetProfileQuery(profiles), SaveProfileHandler(profiles))
+        ProfileController(GetProfileQueryHandler(profiles), SaveProfileCommandHandler(profiles))
 
     private fun profile(controller: ProfileController, jwt: Jwt): UserProfileResponse {
         val response = controller.get(jwt)
         assertEquals(200, response.statusCode.value())
-        val body = response.body as UserProfileResponse
+        val body = requireNotNull(response.body)
         assertEquals(jwt.subject, body.id)
         return body
     }
@@ -43,8 +46,8 @@ class ProfileFlowTest {
 
     @Test
     fun `missing profile means onboarding is not complete`() {
-        val response = controller(MemoryProfiles()).get(token("logto-1"))
-
+        val error = assertThrows<ProfileHttpException> { controller(MemoryProfiles()).get(token("logto-1")) }
+        val response = ProfileValidationAdvice().profileError(error)
         assertEquals(404, response.statusCode.value())
         assertEquals(ProfileErrorResponse("Profile not found"), response.body)
     }
@@ -91,15 +94,15 @@ class ProfileFlowTest {
         val controller = controller(profiles)
         val jwt = token("logto-1")
 
-        val invalidGender = controller.put(jwt, SaveProfileRequest("other", 78))
-        val invalidWeight = controller.put(jwt, SaveProfileRequest("male", 19))
-        val invalidStrength = controller.put(jwt, SaveProfileRequest("male", 78, -1))
+        val invalidGender = assertThrows<ProfileHttpException> { controller.put(jwt, SaveProfileRequest("other", 78)) }
+        val invalidWeight = assertThrows<ProfileHttpException> { controller.put(jwt, SaveProfileRequest("male", 19)) }
+        val invalidStrength = assertThrows<ProfileHttpException> { controller.put(jwt, SaveProfileRequest("male", 78, -1)) }
 
-        assertEquals(422, invalidGender.statusCode.value())
-        assertEquals(422, invalidWeight.statusCode.value())
-        assertEquals(422, invalidStrength.statusCode.value())
-        assertEquals(ProfileErrorResponse("Gender must be male or female"), invalidGender.body)
-        assertEquals(404, controller.get(jwt).statusCode.value())
+        assertEquals(422, invalidGender.status.value())
+        assertEquals(422, invalidWeight.status.value())
+        assertEquals(422, invalidStrength.status.value())
+        assertEquals(ProfileErrorResponse("Gender must be male or female"), ProfileValidationAdvice().profileError(invalidGender).body)
+        assertEquals(404, assertThrows<ProfileHttpException> { controller.get(jwt) }.status.value())
         assertEquals(0, profiles.entries.size)
     }
 
@@ -110,9 +113,9 @@ class ProfileFlowTest {
         val jwt = token("logto-1")
         controller.put(jwt, SaveProfileRequest("male", 78, 20, 60, 80))
 
-        val rejected = controller.put(jwt, SaveProfileRequest("female", 80, 1001))
+        val rejected = assertThrows<ProfileHttpException> { controller.put(jwt, SaveProfileRequest("female", 80, 1001)) }
 
-        assertEquals(422, rejected.statusCode.value())
+        assertEquals(422, rejected.status.value())
         assertEquals("male", profile(controller, jwt).gender)
         assertEquals(20, profile(controller, jwt).maxPushUps)
     }

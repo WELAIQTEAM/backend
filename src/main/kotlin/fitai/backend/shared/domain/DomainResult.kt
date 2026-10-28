@@ -10,6 +10,8 @@ sealed interface DomainResult<out T> {
         fun <T> success(value: T): DomainResult<T> = Success(value)
 
         fun failure(error: DomainError): DomainResult<Nothing> = Failure(error)
+
+        fun <T> failure( code: String,  message: String): DomainResult<T> = Failure(DomainError(code, message))
     }
 }
 

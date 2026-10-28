@@ -2,8 +2,8 @@ package fitai.backend.adapters.`in`.mcp.profile
 
 import fitai.backend.adapters.`in`.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.profile.UserProfileResponse
-import fitai.backend.core.application.commands.profile.SaveProfileHandler
-import fitai.backend.core.application.queries.profile.GetProfileQuery
+import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
+import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import fitai.backend.core.domain.model.profile.UserProfile
 import fitai.backend.core.ports.profile.ProfileRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -21,7 +21,7 @@ class ProfileMcpToolsTest {
     }
 
     private fun tools(profiles: MemoryProfiles) = ProfileMcpTools(
-        GetProfileQuery(profiles), SaveProfileHandler(profiles),
+        GetProfileQueryHandler(profiles), SaveProfileCommandHandler(profiles),
     )
 
     private fun asUser(userId: String, action: () -> Unit) {

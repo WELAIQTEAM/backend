@@ -8,5 +8,3 @@ data class ProfileDto(
     val benchPressKg: Int?,
     val squatKg: Int?,
 )
-
-data class GetProfileResponse(val profile: ProfileDto?)

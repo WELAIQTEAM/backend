@@ -6,13 +6,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
-data class CreateWorkoutCommand(
-    val userId: String,
-    val title: String,
-    val scheduledDate: LocalDate? = null,
-    val startNow: Boolean = false,
-)
-
 data class UpdateWorkoutMetadataCommand(
     val userId: String,
     val workoutId: UUID,
