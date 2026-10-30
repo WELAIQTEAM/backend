@@ -14,7 +14,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 class WorkoutHttpAdvice {
     @ExceptionHandler(WorkoutHttpException::class)
     fun domainFailure(exception: WorkoutHttpException): ResponseEntity<WorkoutErrorResponse> =
-        ResponseEntity.status(status(exception.error)).body(WorkoutErrorResponse(exception.error.message))
+        ResponseEntity.status(status(exception.error)).body(WorkoutErrorResponse(
+            detail = exception.error.message,
+            code = exception.error.code,
+            workoutId = exception.error.metadata["workoutId"],
+        ))
 
     @ExceptionHandler(
         IllegalArgumentException::class,

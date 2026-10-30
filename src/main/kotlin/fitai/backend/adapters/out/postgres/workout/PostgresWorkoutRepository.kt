@@ -11,6 +11,15 @@ import java.util.UUID
 
 @Repository
 class PostgresWorkoutRepository(private val em: EntityManager) : WorkoutRepository {
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun findInProgress(userId: String): Workout? = em.createQuery(
+        "select w from WorkoutJpaEntity w where w.userId = :userId and w.startedAt is not null and w.finishedAt is null order by w.startedAt",
+        WorkoutJpaEntity::class.java,
+    ).setParameter("userId", userId)
+        .setLockMode(LockModeType.PESSIMISTIC_READ)
+        .setMaxResults(1)
+        .resultList.firstOrNull()?.toDomain()
+
     /** The application transaction keeps the lock through the domain operation and save. */
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findForUpdate(userId: String, workoutId: UUID): Workout? = em.createQuery(

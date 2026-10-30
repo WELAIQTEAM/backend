@@ -26,6 +26,10 @@ class CreateWorkoutCommandHandler(
         if ((command.scheduledDate != null) == command.startNow) {
             return DomainResult.failure("date_or_start.invalid", "Choose scheduledDate or startNow")
         }
+        if (command.startNow) {
+            val current = workoutRepository.findInProgress(command.userId)
+            if (current != null) return activeWorkoutFailure(current.id)
+        }
         val result = if (command.startNow) {
             Workout.startUnplanned(command.userId, command.title, clock.instant())
         } else {

@@ -1,6 +1,5 @@
 package fitai.backend.core.domain.model.workout
 
-import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.shared.domain.AggregateRoot
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
@@ -12,7 +11,7 @@ import kotlinx.collections.immutable.toPersistentList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.UUID
+import java.util.*
 
 /** All plan and execution changes go through this root. Catalog existence is checked by the caller. */
 class Workout private constructor(

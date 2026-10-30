@@ -77,7 +77,7 @@ data class CompletionPreviewResponse(
     val emptyAdded: List<UUID>,
 )
 
-data class WorkoutErrorResponse(val detail: String)
+data class WorkoutErrorResponse(val detail: String, val code: String? = null, val workoutId: String? = null)
 
 internal fun WorkoutSummary.toHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
     id, title, scheduledDate, startedAt?.toEpochMilli(), finishedAt?.toEpochMilli(), notes, status,

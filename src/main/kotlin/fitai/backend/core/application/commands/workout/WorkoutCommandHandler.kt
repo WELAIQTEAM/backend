@@ -38,7 +38,11 @@ class WorkoutCommandHandler(
         }
 
     fun start(command: WorkoutByIdCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) { it.start(clock.instant()) }
+        change(command.userId, command.workoutId) { workout ->
+            val current = workouts.findInProgress(command.userId)
+            if (current != null && current.id != workout.id) return@change activeWorkoutFailure(current.id)
+            workout.start(clock.instant())
+        }
 
     fun delete(command: WorkoutByIdCommand): DomainResult<Unit> {
         if (profiles.findById(command.userId) == null) return failure("profile.required", "Create your profile before using workouts")
