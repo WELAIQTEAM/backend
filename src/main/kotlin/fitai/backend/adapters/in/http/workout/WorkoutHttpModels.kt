@@ -3,81 +3,113 @@ package fitai.backend.adapters.`in`.http.workout
 import fitai.backend.core.application.queries.workout.CompletionPreviewDetail
 import fitai.backend.core.application.queries.workout.WorkoutDetail
 import fitai.backend.core.application.queries.workout.WorkoutSummary
+import com.fasterxml.jackson.annotation.JsonInclude
+import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.util.UUID
+import java.util.*
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutSummaryResponse(
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val title: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
     val scheduledDate: LocalDate?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
     val startedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
     val finishedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
     val notes: String?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val status: String,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class PlannedSetResponse(
-    val id: UUID,
-    val position: Int,
-    val setKind: String,
-    val minReps: Int?,
-    val maxReps: Int?,
-    val targetWeightKg: BigDecimal?,
-    val targetDurationSec: Int?,
-    val targetDistanceM: BigDecimal?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val setKind: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val minReps: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val maxReps: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetWeightKg: BigDecimal?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDurationSec: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDistanceM: BigDecimal?,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class PlannedExerciseResponse(
-    val id: UUID,
-    val exerciseId: UUID,
-    val position: Int,
-    val notes: String?,
-    val sets: List<PlannedSetResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val sets: List<PlannedSetResponse>,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class SetExecutionResponse(
-    val id: UUID,
-    val plannedSetId: UUID?,
-    val outcome: String,
-    val position: Int?,
-    val setKind: String?,
-    val reps: Int?,
-    val weightKg: BigDecimal?,
-    val durationSec: Int?,
-    val distanceM: BigDecimal?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedSetId: UUID?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val outcome: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val position: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val setKind: String?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val reps: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val weightKg: BigDecimal?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val durationSec: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val distanceM: BigDecimal?,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class ExerciseExecutionResponse(
-    val id: UUID,
-    val plannedExerciseId: UUID?,
-    val actualExerciseId: UUID?,
-    val outcome: String,
-    val position: Int?,
-    val notes: String?,
-    val sets: List<SetExecutionResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedExerciseId: UUID?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val actualExerciseId: UUID?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val outcome: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val position: Int?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val sets: List<SetExecutionResponse>,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutResponse(
-    val id: UUID,
-    val title: String,
-    val scheduledDate: LocalDate?,
-    val startedAtMs: Long?,
-    val finishedAtMs: Long?,
-    val notes: String?,
-    val status: String,
-    val plan: List<PlannedExerciseResponse>,
-    val executions: List<ExerciseExecutionResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: LocalDate?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val startedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val finishedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val status: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plan: List<PlannedExerciseResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val executions: List<ExerciseExecutionResponse>,
 )
 
-data class PendingSetResponse(val exerciseExecutionId: UUID, val plannedSetId: UUID)
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class PendingSetResponse(
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseExecutionId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plannedSetId: UUID
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class CompletionPreviewResponse(
-    val exercises: List<UUID>,
-    val sets: List<PendingSetResponse>,
-    val emptyAdded: List<UUID>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<UUID>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val sets: List<PendingSetResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val emptyAdded: List<UUID>,
 )
 
-data class WorkoutErrorResponse(val detail: String, val code: String? = null, val workoutId: String? = null)
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class WorkoutErrorResponse(
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val detail: String,
+    @field:Schema(
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true
+    ) val code: String? = null,
+    @field:Schema(
+        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+        nullable = true
+    ) val workoutId: String? = null
+)
 
 internal fun WorkoutSummary.toHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
     id, title, scheduledDate, startedAt?.toEpochMilli(), finishedAt?.toEpochMilli(), notes, status,

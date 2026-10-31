@@ -84,10 +84,9 @@ class WorkoutCommandHandler(
                 ?: return@change failure("exercise_execution.not_found", "Exercise execution was not found")
             val exerciseId = execution.actualExerciseId
                 ?: return@change failure("exercise.skipped", "Exercise is skipped")
-            if (exercises.measurementType(exerciseId) == null) {
-                return@change failure("exercise.not_found", "Exercise was not found")
-            }
-            workout.recordSet(command.executionId, command.values)
+            val type = exercises.measurementType(exerciseId)
+                ?: return@change failure("exercise.not_found", "Exercise was not found")
+            workout.recordSet(command.executionId, command.values, type)
         }
 
     fun updateSet(command: UpdateWorkoutSetCommand): DomainResult<Unit> =
@@ -97,10 +96,9 @@ class WorkoutCommandHandler(
             } ?: return@change failure("set_execution.not_found", "Set execution was not found")
             val exerciseId = execution.actualExerciseId
                 ?: return@change failure("exercise.not_found", "Exercise was not found")
-            if (exercises.measurementType(exerciseId) == null) {
-                return@change failure("exercise.not_found", "Exercise was not found")
-            }
-            workout.updateSet(command.setId, command.values)
+            val type = exercises.measurementType(exerciseId)
+                ?: return@change failure("exercise.not_found", "Exercise was not found")
+            workout.updateSet(command.setId, command.values, type)
         }
 
     fun deleteSet(command: DeleteWorkoutSetCommand): DomainResult<Unit> =
@@ -116,10 +114,9 @@ class WorkoutCommandHandler(
 
     fun correctSkippedExercise(command: CorrectSkippedExerciseCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { workout ->
-            if (exercises.measurementType(command.actualExerciseId) == null) {
-                return@change failure("exercise.not_found", "Exercise was not found")
-            }
-            workout.correctSkippedExercise(command.executionId, command.actualExerciseId, command.sets, command.notes)
+            val type = exercises.measurementType(command.actualExerciseId)
+                ?: return@change failure("exercise.not_found", "Exercise was not found")
+            workout.correctSkippedExercise(command.executionId, command.actualExerciseId, command.sets, command.notes, type)
         }
 
     private fun <T> change(userId: String, workoutId: UUID, operation: (Workout) -> DomainResult<T>): DomainResult<T> {

@@ -1,5 +1,7 @@
 package fitai.backend.adapters.`in`.http.workout
 
+import io.swagger.v3.oas.annotations.media.Schema
+
 import fitai.backend.core.application.commands.workout.PlannedExerciseCommand
 import fitai.backend.core.domain.model.workout.PlannedSetDraft
 import fitai.backend.core.domain.model.workout.SetKind
@@ -12,15 +14,15 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
 
-data class CreateWorkoutRequest(val title: String, val scheduledDate: String? = null, val startNow: Boolean = false)
-data class UpdateWorkoutRequest(val title: String, val scheduledDate: String, val notes: String? = null)
+data class CreateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: String? = null, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val startNow: Boolean = false)
+data class UpdateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val scheduledDate: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class PlannedSetRequest(
-    val setKind: String = "working",
-    val minReps: Int? = null,
-    val maxReps: Int? = null,
-    val targetWeightKg: BigDecimal? = null,
-    val targetDurationSec: Int? = null,
-    val targetDistanceM: BigDecimal? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val setKind: String = "working",
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val minReps: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val maxReps: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetWeightKg: BigDecimal? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDurationSec: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDistanceM: BigDecimal? = null,
 ) {
     fun toDraft() = PlannedSetDraft(
         parseKind(setKind), minReps, maxReps, targetWeightKg, targetDurationSec, targetDistanceM,
@@ -28,29 +30,29 @@ data class PlannedSetRequest(
 }
 
 data class PlannedExerciseRequest(
-    val exerciseId: UUID,
-    val notes: String? = null,
-    val sets: List<PlannedSetRequest> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val sets: List<PlannedSetRequest> = emptyList(),
 ) {
     fun toCommand() = PlannedExerciseCommand(exerciseId, notes, sets.map { it.toDraft() })
 }
 
-data class ReplaceWorkoutPlanRequest(val exercises: List<PlannedExerciseRequest>)
+data class ReplaceWorkoutPlanRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<PlannedExerciseRequest>)
 data class SelectWorkoutExerciseRequest(
-    val actualExerciseId: UUID,
-    val plannedExerciseId: UUID? = null,
-    val notes: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedExerciseId: UUID? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
 )
-data class ChangeSelectedExerciseRequest(val actualExerciseId: UUID, val notes: String? = null)
-data class UpdateExecutionNotesRequest(val notes: String? = null)
+data class ChangeSelectedExerciseRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
+data class UpdateExecutionNotesRequest(@field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class SetExecutionRequest(
-    val outcome: String,
-    val plannedSetId: UUID? = null,
-    val setKind: String = "working",
-    val reps: Int? = null,
-    val weightKg: BigDecimal? = null,
-    val durationSec: Int? = null,
-    val distanceM: BigDecimal? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val outcome: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedSetId: UUID? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val setKind: String = "working",
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val reps: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val weightKg: BigDecimal? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val durationSec: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val distanceM: BigDecimal? = null,
 ) {
     fun toValues() = SetValues(
         parseOutcome(outcome), plannedSetId, parseKind(setKind), reps, weightKg, durationSec, distanceM,
@@ -58,17 +60,17 @@ data class SetExecutionRequest(
 }
 
 data class FinishWorkoutRequest(
-    val confirmSkips: Boolean = false,
-    val skipPlannedExerciseIds: List<UUID> = emptyList(),
-    val skipPlannedSetIds: List<UUID> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val confirmSkips: Boolean = false,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val skipPlannedExerciseIds: List<UUID> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val skipPlannedSetIds: List<UUID> = emptyList(),
 )
-data class CorrectWorkoutFinishTimeRequest(val finishedAtMs: Long)
+data class CorrectWorkoutFinishTimeRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val finishedAtMs: Long)
 data class CorrectSkippedExerciseRequest(
-    val actualExerciseId: UUID,
-    val sets: List<SetExecutionRequest>,
-    val notes: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val sets: List<SetExecutionRequest>,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
 )
-data class WorkoutIdResponse(val id: UUID)
+data class WorkoutIdResponse(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID)
 
 internal fun parseWorkoutDate(value: String): LocalDate {
     require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(value)) { "Date must be YYYY-MM-DD" }

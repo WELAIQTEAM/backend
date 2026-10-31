@@ -1,6 +1,15 @@
 package fitai.backend.config
 
 import fitai.backend.adapters.`in`.http.profile.ProfileController
+import fitai.backend.adapters.`in`.profile.UserProfileResponse
+import fitai.backend.adapters.`in`.http.workout.WorkoutResponse
+import fitai.backend.adapters.`in`.http.workout.PlannedExerciseResponse
+import fitai.backend.adapters.`in`.http.workout.PlannedSetResponse
+import tools.jackson.databind.ObjectMapper
+import org.springframework.ai.util.JsonHelper
+import java.util.UUID
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
 import fitai.backend.core.application.queries.profile.GetProfileQueryHandler
 import org.junit.jupiter.api.Test
@@ -17,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.not
 
 @WebMvcTest(ProfileController::class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -24,6 +35,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ImportAutoConfiguration(SpringDocConfiguration::class, SpringDocConfigProperties::class, SpringDocWebMvcConfiguration::class)
 class OpenApiNamingTest {
     @Autowired lateinit var mvc: MockMvc
+    @Autowired lateinit var mapper: ObjectMapper
     @MockitoBean lateinit var getProfile: GetProfileQueryHandler
     @MockitoBean lateinit var saveProfile: SaveProfileCommandHandler
 
@@ -36,5 +48,37 @@ class OpenApiNamingTest {
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.properties.bench_press_kg").exists())
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.properties.squat_kg").exists())
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.properties.weightKg").doesNotExist())
+            .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.required", hasItem("gender")))
+            .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.required", not(hasItem("max_push_ups"))))
+            .andExpect(jsonPath("$.components.schemas.UserProfileResponse.required", hasItem("gender")))
+            .andExpect(jsonPath("$.components.schemas.UserProfileResponse.required", not(hasItem("max_push_ups"))))
+            .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.properties.max_push_ups.type", hasItem("null")))
     }
+    @Test
+    fun `response JSON omits null properties including nested values`() {
+        val profile = mapper.readTree(mapper.writeValueAsString(UserProfileResponse("user", "male", 80, null, 0, null)))
+        assertFalse(profile.has("max_push_ups"))
+        assertTrue(profile.has("bench_press_kg"))
+
+        val id = UUID.randomUUID()
+        val workout = WorkoutResponse(
+            id, "Training", null, 0, null, null, "in_progress",
+            listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", 0, 10, null, null, null)))),
+            emptyList(),
+        )
+        val json = mapper.readTree(mapper.writeValueAsString(workout))
+        assertFalse(json.has("scheduled_date"))
+        assertTrue(json.has("started_at_ms"))
+        assertTrue(json.has("executions"))
+        val set = json["plan"][0]["sets"][0]
+        assertFalse(set.has("target_weight_kg"))
+        assertTrue(set.has("min_reps"))
+
+        // MCP tool callbacks use JsonHelper's own mapper rather than Spring's HTTP mapper.
+        val mcpJson = mapper.readTree(JsonHelper().toJson(workout))
+        assertFalse(mcpJson.has("scheduledDate"))
+        assertFalse(mcpJson["plan"][0]["sets"][0].has("targetWeightKg"))
+        assertTrue(mcpJson["plan"][0]["sets"][0].has("minReps"))
+    }
+
 }

@@ -1,5 +1,7 @@
 package fitai.backend.core.application.commands.catalog
 
+import io.swagger.v3.oas.annotations.media.Schema
+
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -43,7 +45,7 @@ data class ExerciseMuscleImport(
     val displayPercentage: BigDecimal
 )
 
-data class CatalogImportResult(val created: Int, val updated: Int)
+data class CatalogImportResult(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val created: Int, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val updated: Int)
 
 class CatalogRuleViolation(message: String) : RuntimeException(message)
 

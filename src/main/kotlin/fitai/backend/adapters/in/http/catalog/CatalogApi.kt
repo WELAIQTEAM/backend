@@ -3,6 +3,7 @@ package fitai.backend.adapters.`in`.http.catalog
 import fitai.backend.core.application.commands.catalog.CatalogImportResult
 import fitai.backend.core.application.queries.catalog.CategoryView
 import fitai.backend.core.application.queries.catalog.ExerciseAlternativeView
+import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import fitai.backend.core.application.queries.catalog.ExerciseSummaryView
 import fitai.backend.core.application.queries.catalog.MuscleView
 import io.swagger.v3.oas.annotations.Operation
@@ -58,6 +59,7 @@ interface CatalogApi {
 
     @Operation(summary = "Get exercise")
     @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Exercise", content = [Content(schema = Schema(implementation = ExerciseDetailView::class))]),
         ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = CatalogErrorResponse::class))]),
     ])
     @GetMapping("/exercises/{exercise_id}")

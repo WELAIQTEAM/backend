@@ -1,5 +1,6 @@
 package fitai.backend.core.domain.model.workout
 
+import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.shared.domain.AggregateRoot
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
@@ -194,11 +195,11 @@ class Workout private constructor(
         return Success(execution.id)
     }
 
-    fun recordSet(executionId: UUID, values: SetValues): DomainResult<UUID> {
+    fun recordSet(executionId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<UUID> {
         if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
         if (execution.outcome == ExerciseOutcome.SKIPPED) return fail("exercise.skipped", "Exercise is skipped")
-        val result = buildSet(execution, values, UUID.randomUUID(), null)
+        val result = buildSet(execution, values, UUID.randomUUID(), null, measurementType)
         if (result is DomainResult.Failure) return result
         val set = (result as DomainResult.Success).value
         replaceExecution(
@@ -210,7 +211,7 @@ class Workout private constructor(
         return Success(set.id)
     }
 
-    fun updateSet(setId: UUID, values: SetValues): DomainResult<Unit> {
+    fun updateSet(setId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<Unit> {
         if (startedAt == null) return fail("not.started", "Workout has not started")
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
@@ -223,7 +224,8 @@ class Workout private constructor(
             execution,
             values.copy(plannedSetId = current.plannedSetId),
             setId,
-            current.position
+            current.position,
+            measurementType,
         )
         if (result is DomainResult.Failure) return result
         val updated = (result as DomainResult.Success).value
@@ -343,6 +345,7 @@ class Workout private constructor(
         actualExerciseId: UUID,
         values: List<SetValues>,
         notes: String?,
+        measurementType: MeasurementType,
     ): DomainResult<Unit> {
         if (finishedAt == null) return fail("not.finished", "Workout is not finished")
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
@@ -370,7 +373,7 @@ class Workout private constructor(
         var position = nextSetPosition(corrected)
 
         for (value in values) {
-            val result = buildSet(corrected.copy(sets = results), value, UUID.randomUUID(), position)
+            val result = buildSet(corrected.copy(sets = results), value, UUID.randomUUID(), position, measurementType)
             if (result is DomainResult.Failure) return result
 
             val set = (result as DomainResult.Success).value
@@ -386,6 +389,7 @@ class Workout private constructor(
         values: SetValues,
         id: UUID,
         existingPosition: Int?,
+        measurementType: MeasurementType,
     ): DomainResult<SetExecution> {
         if (values.plannedSetId != null) {
             val planned = findPlan(execution.plannedExerciseId)
@@ -407,7 +411,7 @@ class Workout private constructor(
             }
             null
         } else {
-            when (val result = PerformedSetValues.create(values)) {
+            when (val result = PerformedSetValues.create(values, measurementType)) {
                 is Success -> result.value
                 is DomainResult.Failure -> return result
             }

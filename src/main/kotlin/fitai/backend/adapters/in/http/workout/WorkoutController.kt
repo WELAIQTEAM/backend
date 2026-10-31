@@ -1,18 +1,13 @@
 package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.core.application.commands.workout.*
-import fitai.backend.core.application.queries.workout.GetCompletionPreviewQuery
-import fitai.backend.core.application.queries.workout.GetCompletionPreviewQueryHandler
-import fitai.backend.core.application.queries.workout.GetWorkoutQuery
-import fitai.backend.core.application.queries.workout.GetWorkoutQueryHandler
-import fitai.backend.core.application.queries.workout.ListWorkoutsQuery
-import fitai.backend.core.application.queries.workout.ListWorkoutsQueryHandler
+import fitai.backend.core.application.queries.workout.*
 import fitai.backend.shared.domain.fold
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.RestController
-import java.util.UUID
+import java.util.*
 
 @RestController
 class WorkoutController(
@@ -71,17 +66,23 @@ class WorkoutController(
         body: UpdateWorkoutRequest
     ): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.updateMetadata(
-            UpdateWorkoutMetadataCommand(
-                userId, workoutId, body.title, parseWorkoutDate(body.scheduledDate), body.notes,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = UpdateWorkoutMetadataCommand(
+            userId, workoutId, body.title, parseWorkoutDate(body.scheduledDate), body.notes,
+        )
+
+        return commands.updateMetadata(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun delete(jwt: Jwt, workoutId: UUID): ResponseEntity<Void> {
-        commands.delete(WorkoutByIdCommand(userId(jwt), workoutId)).valueOrThrowHttpException()
-        return ResponseEntity.noContent().build()
+        val command = WorkoutByIdCommand(userId(jwt), workoutId)
+
+        return commands.delete(command).fold(
+            onSuccess = { ResponseEntity.noContent().build() },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun replacePlan(
@@ -90,86 +91,108 @@ class WorkoutController(
         body: ReplaceWorkoutPlanRequest
     ): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.replacePlan(
-            ReplaceWorkoutPlanCommand(
-                userId, workoutId, body.exercises.map { it.toCommand() },
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = ReplaceWorkoutPlanCommand(
+            userId, workoutId, body.exercises.map { it.toCommand() },
+        )
+
+        return commands.replacePlan(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun start(jwt: Jwt, workoutId: UUID): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.start(WorkoutByIdCommand(userId, workoutId)).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = WorkoutByIdCommand(userId, workoutId)
+
+        return commands.start(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun selectExercise(
         jwt: Jwt, workoutId: UUID, body: SelectWorkoutExerciseRequest,
     ): ResponseEntity<WorkoutIdResponse> {
-        val id = commands.selectExercise(
-            SelectWorkoutExerciseCommand(
-                userId(jwt), workoutId, body.actualExerciseId, body.plannedExerciseId, body.notes,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(id))
+        val command = SelectWorkoutExerciseCommand(
+            userId(jwt), workoutId, body.actualExerciseId, body.plannedExerciseId, body.notes,
+        )
+
+        return commands.selectExercise(command).fold(
+            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun changeSelectedExercise(
         jwt: Jwt, workoutId: UUID, executionId: UUID, body: ChangeSelectedExerciseRequest,
     ): ResponseEntity<WorkoutIdResponse> {
-        commands.changeSelectedExercise(
-            ChangeSelectedExerciseCommand(
-                userId(jwt), workoutId, executionId, body.actualExerciseId, body.notes,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(WorkoutIdResponse(executionId))
+        val command = ChangeSelectedExerciseCommand(
+            userId(jwt), workoutId, executionId, body.actualExerciseId, body.notes,
+        )
+
+        return commands.changeSelectedExercise(command).fold(
+            onSuccess = { ResponseEntity.ok(WorkoutIdResponse(executionId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun updateExecutionNotes(
         jwt: Jwt, workoutId: UUID, executionId: UUID, body: UpdateExecutionNotesRequest,
     ): ResponseEntity<WorkoutIdResponse> {
-        commands.updateExecutionNotes(
-            UpdateExecutionNotesCommand(
-                userId(jwt), workoutId, executionId, body.notes,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(WorkoutIdResponse(executionId))
+        val command = UpdateExecutionNotesCommand(
+            userId(jwt), workoutId, executionId, body.notes,
+        )
+
+        return commands.updateExecutionNotes(command).fold(
+            onSuccess = { ResponseEntity.ok(WorkoutIdResponse(executionId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun cancelExerciseSelection(jwt: Jwt, workoutId: UUID, executionId: UUID): ResponseEntity<Void> {
-        commands.cancelExerciseSelection(CancelExerciseSelectionCommand(userId(jwt), workoutId, executionId))
-            .valueOrThrowHttpException()
-        return ResponseEntity.noContent().build()
+        val command = CancelExerciseSelectionCommand(userId(jwt), workoutId, executionId)
+
+        return commands.cancelExerciseSelection(command).fold(
+            onSuccess = { ResponseEntity.noContent().build() },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun correctSkippedExercise(
         jwt: Jwt, workoutId: UUID, executionId: UUID, body: CorrectSkippedExerciseRequest,
     ): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.correctSkippedExercise(
-            CorrectSkippedExerciseCommand(
-                userId, workoutId, executionId, body.actualExerciseId, body.sets.map { it.toValues() }, body.notes,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = CorrectSkippedExerciseCommand(
+            userId, workoutId, executionId, body.actualExerciseId, body.sets.map { it.toValues() }, body.notes,
+        )
+
+        return commands.correctSkippedExercise(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun skipExercise(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID): ResponseEntity<WorkoutIdResponse> {
-        val id = commands.skipExercise(SkipPlannedExerciseCommand(userId(jwt), workoutId, plannedExerciseId))
-            .valueOrThrowHttpException()
-        return ResponseEntity.ok(WorkoutIdResponse(id))
+        val command = SkipPlannedExerciseCommand(userId(jwt), workoutId, plannedExerciseId)
+
+        return commands.skipExercise(command).fold(
+            onSuccess = { ResponseEntity.ok(WorkoutIdResponse(it)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun recordSet(
         jwt: Jwt, workoutId: UUID, executionId: UUID, body: SetExecutionRequest,
     ): ResponseEntity<WorkoutIdResponse> {
-        val id = commands.recordSet(
-            RecordWorkoutSetCommand(
-                userId(jwt), workoutId, executionId, body.toValues(),
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(id))
+        val command = RecordWorkoutSetCommand(
+            userId(jwt), workoutId, executionId, body.toValues(),
+        )
+
+        return commands.recordSet(command).fold(
+            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun updateSet(
@@ -178,14 +201,21 @@ class WorkoutController(
         setId: UUID,
         body: SetExecutionRequest
     ): ResponseEntity<WorkoutIdResponse> {
-        commands.updateSet(UpdateWorkoutSetCommand(userId(jwt), workoutId, setId, body.toValues()))
-            .valueOrThrowHttpException()
-        return ResponseEntity.ok(WorkoutIdResponse(setId))
+        val command = UpdateWorkoutSetCommand(userId(jwt), workoutId, setId, body.toValues())
+
+        return commands.updateSet(command).fold(
+            onSuccess = { ResponseEntity.ok(WorkoutIdResponse(setId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun deleteSet(jwt: Jwt, workoutId: UUID, setId: UUID): ResponseEntity<Void> {
-        commands.deleteSet(DeleteWorkoutSetCommand(userId(jwt), workoutId, setId)).valueOrThrowHttpException()
-        return ResponseEntity.noContent().build()
+        val command = DeleteWorkoutSetCommand(userId(jwt), workoutId, setId)
+
+        return commands.deleteSet(command).fold(
+            onSuccess = { ResponseEntity.noContent().build() },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun completionPreview(jwt: Jwt, workoutId: UUID): ResponseEntity<CompletionPreviewResponse> {
@@ -196,24 +226,28 @@ class WorkoutController(
 
     override fun finish(jwt: Jwt, workoutId: UUID, body: FinishWorkoutRequest): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.finish(
-            FinishWorkoutCommand(
-                userId, workoutId, body.confirmSkips, body.skipPlannedExerciseIds, body.skipPlannedSetIds,
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = FinishWorkoutCommand(
+            userId, workoutId, body.confirmSkips, body.skipPlannedExerciseIds, body.skipPlannedSetIds,
+        )
+
+        return commands.finish(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     override fun correctFinishTime(
         jwt: Jwt, workoutId: UUID, body: CorrectWorkoutFinishTimeRequest,
     ): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        commands.correctFinishTime(
-            CorrectWorkoutFinishTimeCommand(
-                userId, workoutId, parseWorkoutInstant(body.finishedAtMs),
-            )
-        ).valueOrThrowHttpException()
-        return ResponseEntity.ok(workoutResponse(userId, workoutId))
+        val command = CorrectWorkoutFinishTimeCommand(
+            userId, workoutId, parseWorkoutInstant(body.finishedAtMs),
+        )
+
+        return commands.correctFinishTime(command).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
     }
 
     private fun workoutResponse(userId: String, workoutId: UUID): WorkoutResponse =

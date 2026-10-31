@@ -160,6 +160,7 @@ class WorkoutJpaIntegrationTest {
         reloaded.recordSet(
             executionId,
             SetValues(SetOutcome.PERFORMED, targetId, reps = 8, weightKg = BigDecimal("55")),
+            MeasurementType.REPS_WEIGHT,
         ).getOrThrow()
         reloaded.finishWithSkips(start.plusSeconds(1800), false, emptyList(), emptyList()).getOrThrow()
         workouts.save(reloaded)
@@ -172,6 +173,7 @@ class WorkoutJpaIntegrationTest {
         restored.updateSet(
             recordedId,
             SetValues(SetOutcome.PERFORMED, reps = 8, weightKg = BigDecimal("57")),
+            MeasurementType.REPS_WEIGHT,
         ).getOrThrow()
         workouts.save(restored)
         em.flush()

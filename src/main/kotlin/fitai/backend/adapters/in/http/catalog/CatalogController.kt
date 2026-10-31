@@ -1,5 +1,7 @@
 package fitai.backend.adapters.`in`.http.catalog
 
+import io.swagger.v3.oas.annotations.media.Schema
+
 import fitai.backend.core.application.commands.catalog.CatalogConflict
 import fitai.backend.core.application.commands.catalog.CatalogImportCommand
 import fitai.backend.core.application.commands.catalog.CatalogImportResult
@@ -26,32 +28,32 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.math.BigDecimal
 import java.util.UUID
 
-data class CategoryImportRequest(val id: Int, val name: String, val parentCategoryId: Int? = null)
-data class MuscleImportRequest(val id: Int, val name: String, val parentMuscleId: Int? = null)
-data class ExerciseMuscleImportRequest(val muscleId: Int, val profileKind: String, val displayPercentage: BigDecimal)
+data class CategoryImportRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: Int, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val name: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val parentCategoryId: Int? = null)
+data class MuscleImportRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: Int, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val name: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val parentMuscleId: Int? = null)
+data class ExerciseMuscleImportRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val muscleId: Int, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val profileKind: String, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val displayPercentage: BigDecimal)
 data class ExerciseImportRequest(
-    val id: UUID? = null,
-    val sourceId: Int? = null,
-    val categoryId: Int,
-    val name: String,
-    val measurementType: String,
-    val description: String? = null,
-    val warning: String? = null,
-    val instructionText: String? = null,
-    val imgUrl: String? = null,
-    val videoUrl: String? = null,
-    val muscles: List<ExerciseMuscleImportRequest> = emptyList(),
-    val alternativeIds: List<UUID> = emptyList(),
-    val alternativeSourceIds: List<Int> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val id: UUID? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val sourceId: Int? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val categoryId: Int,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val name: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val measurementType: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val description: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val warning: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val instructionText: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val imgUrl: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val videoUrl: String? = null,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val muscles: List<ExerciseMuscleImportRequest> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val alternativeIds: List<UUID> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val alternativeSourceIds: List<Int> = emptyList(),
 )
 
 data class CatalogImportRequest(
-    val categories: List<CategoryImportRequest> = emptyList(),
-    val muscles: List<MuscleImportRequest> = emptyList(),
-    val exercises: List<ExerciseImportRequest>,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val categories: List<CategoryImportRequest> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val muscles: List<MuscleImportRequest> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<ExerciseImportRequest>,
 )
 
-data class CatalogErrorResponse(val detail: String)
+data class CatalogErrorResponse(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val detail: String)
 
 @RestController
 class CatalogController(

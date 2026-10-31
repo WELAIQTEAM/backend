@@ -27,7 +27,7 @@ class PerformedSetValues private constructor(
             return DomainResult.Success(PerformedSetValues(reps, weightKg, durationSec, distanceM))
         }
 
-        fun create(input: SetValues): DomainResult<PerformedSetValues> {
+        fun create(input: SetValues, type: MeasurementType): DomainResult<PerformedSetValues> {
             if (input.outcome != SetOutcome.PERFORMED) {
                 return failure("actual.not_performed", "Actual values require a performed set")
             }
@@ -38,6 +38,18 @@ class PerformedSetValues private constructor(
             ) {
                 return failure("actual.negative", "Actual values must be non-negative")
             }
+
+            val reps = input.reps != null
+            val weight = input.weightKg != null
+            val duration = input.durationSec != null
+            val distance = input.distanceM != null
+            val valid = when (type) {
+                MeasurementType.REPS -> reps && !duration && !distance
+                MeasurementType.REPS_WEIGHT -> reps && weight && !duration && !distance
+                MeasurementType.DURATION -> duration && !reps && !weight
+                MeasurementType.DISTANCE_DURATION -> duration && distance && !reps && !weight
+            }
+            if (!valid) return failure("actual.measurement_type", "Actual values do not match exercise measurement type")
 
             return DomainResult.Success(
                 PerformedSetValues(

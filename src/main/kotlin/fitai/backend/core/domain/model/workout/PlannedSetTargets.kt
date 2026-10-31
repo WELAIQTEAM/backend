@@ -47,9 +47,9 @@ class PlannedSetTargets private constructor(
             val duration = draft.targetDurationSec != null
             val distance = draft.targetDistanceM != null
             val valid = when (type) {
-                MeasurementType.REPS -> reps && !weight && !duration && !distance
-                MeasurementType.REPS_WEIGHT -> reps && !duration && !distance
-                MeasurementType.DURATION -> duration && !weight && !distance && draft.minReps == null && draft.maxReps == null
+                MeasurementType.REPS -> reps && !duration && !distance
+                MeasurementType.REPS_WEIGHT -> reps && weight && !duration && !distance
+                MeasurementType.DURATION -> duration && !weight && draft.minReps == null && draft.maxReps == null
                 MeasurementType.DISTANCE_DURATION -> distance && duration && !weight && draft.minReps == null && draft.maxReps == null
             }
             if (!valid) {

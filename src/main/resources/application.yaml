@@ -9,6 +9,7 @@ spring:
         type: SYNC
   jackson:
     property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
   datasource:
     url: ${FITAI_DB_URL:jdbc:postgresql://localhost:5432/fitai_backend}
     username: ${FITAI_DB_USER:fitness}
