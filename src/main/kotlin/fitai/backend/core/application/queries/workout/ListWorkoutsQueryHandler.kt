@@ -7,7 +7,7 @@ class ListWorkoutsQueryHandler(
     private val workoutRepository: WorkoutReadRepository
 ) {
     fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutSummary>> {
-        if (query.status != null && query.status !in setOf("scheduled", "in_progress", "finished")) {
+        if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished") })) {
             return DomainResult.failure("workout.status.invalid", "Invalid workout status")
         }
         if (query.limit !in 1..100) {

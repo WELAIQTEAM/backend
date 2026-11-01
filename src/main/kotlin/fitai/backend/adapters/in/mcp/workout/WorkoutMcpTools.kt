@@ -30,7 +30,7 @@ class WorkoutMcpTools(
         ) status: String?, @McpToolParam(description = "Maximum number of workouts to return, from 1 to 100") limit: Int
     ): List<WorkoutSummaryResponse> {
         val userId = workoutUserId()
-        val query = ListWorkoutsQuery(userId = userId, status = status, limit = limit.coerceIn(1, 100))
+        val query = ListWorkoutsQuery(userId = userId, status = status?.let { listOf(it) }, limit = limit.coerceIn(1, 100))
         return listWorkouts.handle(query).fold(
             onSuccess = { workouts -> workouts.map { it.toHttp() } },
             onFailure = { throw IllegalArgumentException(it.message) },

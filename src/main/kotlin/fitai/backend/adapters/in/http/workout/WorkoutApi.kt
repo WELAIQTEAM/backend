@@ -26,7 +26,8 @@ interface WorkoutApi {
     @GetMapping
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
-        @RequestParam(name = "status", required = false) status: String?,
+        @Parameter(description = "Filter by one or more statuses: scheduled, in_progress, finished. Repeat the parameter for multiple statuses; omit for all.", example = "scheduled")
+        @RequestParam(name = "status", required = false) status: List<String>?,
         @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
         @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,

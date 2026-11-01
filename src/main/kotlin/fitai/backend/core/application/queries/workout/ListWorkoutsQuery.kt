@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 data class ListWorkoutsQuery(
     val userId: String,
-    val status: String? = null,
+    val status: List<String>? = null,
     val scheduledFrom: LocalDate? = null,
     val scheduledTo: LocalDate? = null,
     val limit: Int = 50,

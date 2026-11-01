@@ -74,6 +74,35 @@ class WorkoutJpaIntegrationTest {
     }
 
     @Test
+    fun `list filters repeated statuses before pagination and keeps results scoped to the user`() {
+        val userId = "workout-filter-${UUID.randomUUID()}"
+        val otherUser = "workout-filter-${UUID.randomUUID()}"
+        for (id in listOf(userId, otherUser)) {
+            jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", id)
+        }
+        jdbc.update("insert into workouts(id, user_id, title, scheduled_date) values (?, ?, 'Scheduled', '2025-01-03')", UUID.randomUUID(), userId)
+        jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at) values (?, ?, 'Active', '2025-01-02', '2025-01-02 10:00:00+00')", UUID.randomUUID(), userId)
+        jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at, finished_at) values (?, ?, 'Finished', '2025-01-04', '2025-01-04 10:00:00+00', '2025-01-04 11:00:00+00')", UUID.randomUUID(), userId)
+        jdbc.update("insert into workouts(id, user_id, title, scheduled_date) values (?, ?, 'Other user', '2025-01-05')", UUID.randomUUID(), otherUser)
+
+        fun request(vararg statuses: String) = get("/api/v1/workouts")
+            .with(jwt().jwt { it.subject(userId) }).param("status", *statuses)
+
+        mvc.perform(request("scheduled", "in_progress").param("limit", "1").param("offset", "1"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Active"))
+        mvc.perform(request("scheduled", "in_progress"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(2))
+        mvc.perform(request("finished"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Finished"))
+        mvc.perform(get("/api/v1/workouts").with(jwt().jwt { it.subject(userId) }))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(3))
+        mvc.perform(request("scheduled", "invalid"))
+            .andExpect(status().isUnprocessableContent)
+    }
+
+    @Test
     fun `commands validate catalog ownership and persist completed workout`() {
         val userId = "workout-command-${UUID.randomUUID()}"
         val exerciseId = UUID.randomUUID()
@@ -184,7 +213,7 @@ class WorkoutJpaIntegrationTest {
         )
         assertEquals("finished", reads.findById(userId, workout.id)!!.summary.status)
         assertEquals(emptyList<UUID>(), reads.completionPreview(userId, workout.id)!!.exercises)
-        assertEquals(1, reads.list(userId, "finished", null, null, 50, 0).size)
+        assertEquals(1, reads.list(userId, listOf("finished"), null, null, 50, 0).size)
         assertNull(reads.findById("another-user", workout.id))
 
         val removable = Workout.schedule(userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()

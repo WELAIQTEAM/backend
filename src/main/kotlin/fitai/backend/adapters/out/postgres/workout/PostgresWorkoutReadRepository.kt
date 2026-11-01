@@ -16,17 +16,23 @@ class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutRead
     @Transactional(readOnly = true)
     override fun list(
         userId: String,
-        status: String?,
+        status: List<String>?,
         scheduledFrom: LocalDate?,
         scheduledTo: LocalDate?,
         limit: Int,
         offset: Int,
     ): List<WorkoutSummary> {
         val where = mutableListOf("w.userId = :userId")
-        when (status) {
-            "scheduled" -> where += "w.startedAt is null"
-            "in_progress" -> where += "w.startedAt is not null and w.finishedAt is null"
-            "finished" -> where += "w.finishedAt is not null"
+        if (status != null) {
+            val predicates = status.distinct().map { value ->
+                when (value) {
+                    "scheduled" -> "w.startedAt is null"
+                    "in_progress" -> "w.startedAt is not null and w.finishedAt is null"
+                    "finished" -> "w.finishedAt is not null"
+                    else -> error("Invalid workout status: $value")
+                }
+            }
+            where += predicates.joinToString(" or ", "(", ")")
         }
         if (scheduledFrom != null) where += "w.scheduledDate >= :scheduledFrom"
         if (scheduledTo != null) where += "w.scheduledDate <= :scheduledTo"

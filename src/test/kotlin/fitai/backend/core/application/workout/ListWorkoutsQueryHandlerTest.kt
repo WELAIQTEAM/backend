@@ -19,16 +19,16 @@ class ListWorkoutsQueryHandlerTest {
     fun `valid query forwards all filters and returns success`() {
         val from = LocalDate.of(2026, 1, 1)
         val to = LocalDate.of(2026, 2, 1)
-        val result = handler.handle(ListWorkoutsQuery("user", "scheduled", from, to, 10, 2))
+        val result = handler.handle(ListWorkoutsQuery("user", listOf("scheduled", "in_progress"), from, to, 10, 2))
 
         assertEquals(DomainResult.success(emptyList<Any>()), result)
-        verify(repository).list("user", "scheduled", from, to, 10, 2)
+        verify(repository).list("user", listOf("scheduled", "in_progress"), from, to, 10, 2)
     }
 
     @Test
     fun `invalid filters return failures without querying repository`() {
         val cases = listOf(
-            ListWorkoutsQuery("user", status = "unknown") to "workout.status.invalid",
+            ListWorkoutsQuery("user", status = listOf("scheduled", "unknown")) to "workout.status.invalid",
             ListWorkoutsQuery("user", limit = 0) to "workout.limit.invalid",
             ListWorkoutsQuery("user", limit = 101) to "workout.limit.invalid",
             ListWorkoutsQuery("user", offset = -1) to "workout.offset.invalid",

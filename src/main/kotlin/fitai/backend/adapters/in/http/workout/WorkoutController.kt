@@ -18,7 +18,7 @@ class WorkoutController(
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
 ) : WorkoutApi {
     override fun list(
-        jwt: Jwt, status: String?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
+        jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
     ): ResponseEntity<List<WorkoutSummaryResponse>> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),

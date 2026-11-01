@@ -14,7 +14,7 @@ interface WorkoutReadRepository {
      */
     fun list(
         userId: String,
-        status: String?,
+        status: List<String>?,
         scheduledFrom: LocalDate?,
         scheduledTo: LocalDate?,
         limit: Int,
