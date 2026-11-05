@@ -1,5 +1,6 @@
 package fitai.backend.core.application.queries.workout
 
+import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -67,6 +68,7 @@ data class WorkoutDetail(
     val summary: WorkoutSummary,
     val plan: List<PlannedExerciseDetail>,
     val executions: List<ExerciseExecutionDetail>,
+    val exercises: List<ExerciseDetailView> = emptyList(),
 )
 
 data class PendingSetDetail(val exerciseExecutionId: UUID, val plannedSetId: UUID)

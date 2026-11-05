@@ -20,7 +20,7 @@ spring:
 
 fitai:
   auth:
-    issuer: ${LOGTO_ISSUER:http://localhost:3001/oidc}
+    issuer: ${LOGTO_ISSUER:http://192.168.1.113:3001/oidc}
     audience: ${LOGTO_AUDIENCE:https://api.fitness.local}
     mcp-audience: ${MCP_RESOURCE_URL:http://localhost:8000/mcp}
 

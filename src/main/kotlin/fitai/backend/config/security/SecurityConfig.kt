@@ -39,6 +39,13 @@ class SecurityConfig(
                 it.authorizationServer(configuredIssuer.trimEnd('/'))
                     .resourcePath("/mcp")
                     .jwtDecoder(createDecoder(mcpAudience))
+                    .protectedResourceMetadataCustomizer { metadata ->
+                        metadata.authorizationServer(configuredIssuer.trimEnd('/'))
+                            .resourceName("Spring MCP Resource Server")
+                            .scope("openid")
+                            .scope("profile")
+                            .scope("offline_access")
+                    }
             }
         return http.build()
     }

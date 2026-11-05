@@ -3,6 +3,7 @@ package fitai.backend.adapters.`in`.http.workout
 import fitai.backend.core.application.queries.workout.CompletionPreviewDetail
 import fitai.backend.core.application.queries.workout.WorkoutDetail
 import fitai.backend.core.application.queries.workout.WorkoutSummary
+import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
@@ -83,6 +84,7 @@ data class WorkoutResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val status: String,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plan: List<PlannedExerciseResponse>,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val executions: List<ExerciseExecutionResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Full catalog details for the unique exercises referenced by the plan and executions") val exercises: List<ExerciseDetailView>,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -146,6 +148,7 @@ internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
             },
         )
     },
+    exercises,
 )
 
 internal fun CompletionPreviewDetail.toHttp(): CompletionPreviewResponse = CompletionPreviewResponse(

@@ -14,6 +14,9 @@ class CatalogQueries(private val reads: CatalogReadRepository) {
     fun muscles() = reads.muscles()
 
     @Transactional(readOnly = true)
+    fun searchMuscles(query: String?, limit: Int) = reads.searchMuscles(query, limit)
+
+    @Transactional(readOnly = true)
     fun exercises(search: ExerciseSearch) = reads.exercises(search)
 
     @Transactional(readOnly = true)

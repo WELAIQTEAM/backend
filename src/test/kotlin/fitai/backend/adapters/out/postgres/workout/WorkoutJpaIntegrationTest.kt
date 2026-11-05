@@ -50,6 +50,41 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `workout responses include full unique catalog exercises from plan and executions`() {
+        val userId = "workout-details-${UUID.randomUUID()}"
+        val plannedId = UUID.randomUUID()
+        val replacementId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919003, 'Details')")
+        jdbc.update("insert into muscles(id, name) values (919003, 'Chest')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type, description, video_url) values (?, 919003, 'Press', 'reps', 'Full description', 'https://example.com/video')", plannedId)
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919003, 'Replacement', 'reps')", replacementId)
+        jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919003, 'overview', 75)", plannedId)
+        val workoutId = createWorkout.create(CreateWorkoutCommand(userId, "Strength", LocalDate.of(2025, 1, 1))).getOrThrow()
+        commands.replacePlan(ReplaceWorkoutPlanCommand(userId, workoutId, listOf(
+            PlannedExerciseCommand(plannedId), PlannedExerciseCommand(plannedId),
+        ))).getOrThrow()
+
+        fun checkPlanned(path: String, start: Boolean = false) {
+            val request = if (start) post(path) else get(path)
+            mvc.perform(request.with(jwt().jwt { it.subject(userId) }))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.exercises.length()").value(1))
+                .andExpect(jsonPath("$.exercises[0].id").value(plannedId.toString()))
+                .andExpect(jsonPath("$.exercises[0].description").value("Full description"))
+                .andExpect(jsonPath("$.exercises[0].video_url").value("https://example.com/video"))
+                .andExpect(jsonPath("$.exercises[0].muscles[0].muscle_id").value(919003))
+        }
+        checkPlanned("/api/v1/workouts/$workoutId")
+        checkPlanned("/api/v1/workouts/$workoutId/start", start = true)
+        commands.selectExercise(SelectWorkoutExerciseCommand(userId, workoutId, replacementId, reads.findById(userId, workoutId)!!.plan.first().id)).getOrThrow()
+        mvc.perform(get("/api/v1/workouts/$workoutId").with(jwt().jwt { it.subject(userId) }))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.exercises.length()").value(2))
+            .andExpect(jsonPath("$.exercises[1].id").value(replacementId.toString()))
+    }
+
+    @Test
     fun `controller inherits HTTP mappings and parameter annotations from API interface`() {
         val userId = "workout-http-${UUID.randomUUID()}"
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
@@ -59,6 +94,7 @@ class WorkoutJpaIntegrationTest {
             .content("""{"title":"Strength","scheduled_date":"2025-01-01"}"""))
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.title").value("Strength"))
+            .andExpect(jsonPath("$.exercises.length()").value(0))
 
         mvc.perform(get("/api/v1/workouts")
             .with(jwt().jwt { it.subject(userId) })

@@ -65,6 +65,7 @@ class OpenApiNamingTest {
             id, "Training", null, 0, null, null, "in_progress",
             listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", 0, 10, null, null, null)))),
             emptyList(),
+            emptyList(),
         )
         val json = mapper.readTree(mapper.writeValueAsString(workout))
         assertFalse(json.has("scheduled_date"))
