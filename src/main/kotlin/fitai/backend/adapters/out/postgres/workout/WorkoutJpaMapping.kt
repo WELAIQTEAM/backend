@@ -56,6 +56,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
                             set.durationSec == null && set.distanceM == null)
                         null
                     },
+                    set.startedAt, set.finishedAt,
                 )
             },
         )
@@ -83,6 +84,7 @@ internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(
                 SetExecutionDetail(
                     set.id, set.plannedSetId, set.outcome, set.position, set.kind,
                     set.reps, set.weightKg, set.durationSec, set.distanceM,
+                    set.startedAt, set.finishedAt,
                 )
             },
         )

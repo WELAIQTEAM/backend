@@ -391,6 +391,9 @@ class Workout private constructor(
         existingPosition: Int?,
         measurementType: MeasurementType,
     ): DomainResult<SetExecution> {
+        if (values.startedAt != null && values.finishedAt != null && values.finishedAt < values.startedAt) {
+            return fail("set.time.before_start", "Set finish time must not be before start time")
+        }
         if (values.plannedSetId != null) {
             val planned = findPlan(execution.plannedExerciseId)
             if (planned == null || planned.sets.none { it.id == values.plannedSetId }) {
@@ -425,6 +428,8 @@ class Workout private constructor(
                     ?: nextSetPosition(execution) else null,
                 kind = if (values.outcome == SetOutcome.PERFORMED) values.kind else null,
                 actualValues = actualValues,
+                startedAt = values.startedAt,
+                finishedAt = values.finishedAt,
             )
         )
     }

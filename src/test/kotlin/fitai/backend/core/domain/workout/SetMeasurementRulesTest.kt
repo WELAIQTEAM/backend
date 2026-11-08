@@ -69,4 +69,20 @@ class SetMeasurementRulesTest {
         )
     }
 
+    @Test
+    fun `set times are independently optional and finish cannot precede start`() {
+        val workout = (Workout.startUnplanned("user", "Workout", Instant.EPOCH) as DomainResult.Success).value
+        val executionId = (workout.selectExercise(UUID.randomUUID()) as DomainResult.Success).value
+        val start = Instant.ofEpochMilli(1000)
+        val values = SetValues(SetOutcome.PERFORMED, reps = 1)
+        for ((begin, end) in listOf(null to null, start to null, null to start, start to start, start to start.plusSeconds(1))) {
+            assertIs<DomainResult.Success<UUID>>(workout.recordSet(executionId, values.copy(startedAt = begin, finishedAt = end), MeasurementType.REPS))
+        }
+        val invalid = values.copy(startedAt = start, finishedAt = start.minusMillis(1))
+        assertIs<DomainResult.Failure>(workout.recordSet(executionId, invalid, MeasurementType.REPS))
+        val setId = (workout.recordSet(executionId, values, MeasurementType.REPS) as DomainResult.Success).value
+        assertIs<DomainResult.Failure>(workout.updateSet(setId, invalid, MeasurementType.REPS))
+        assertIs<DomainResult.Success<Unit>>(workout.updateSet(setId, values.copy(finishedAt = start), MeasurementType.REPS))
+    }
+
 }

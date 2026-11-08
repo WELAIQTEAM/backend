@@ -60,6 +60,8 @@ data class SetExecutionResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val weightKg: BigDecimal?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val durationSec: Int?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val distanceM: BigDecimal?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val startedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val finishedAtMs: Long?,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -144,6 +146,7 @@ internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
                 SetExecutionResponse(
                     set.id, set.plannedSetId, set.outcome, set.position, set.kind,
                     set.reps, set.weightKg, set.durationSec, set.distanceM,
+                    set.startedAt?.toEpochMilli(), set.finishedAt?.toEpochMilli(),
                 )
             },
         )

@@ -250,7 +250,9 @@ class WorkoutMcpTools(
         @McpToolParam(
             description = "Distance in meters, when applicable",
             required = false
-        ) distanceM: java.math.BigDecimal?
+        ) distanceM: java.math.BigDecimal?,
+        @McpToolParam(description = "Set start time as Unix epoch milliseconds UTC", required = false) startedAtMs: Long?,
+        @McpToolParam(description = "Set finish time as Unix epoch milliseconds UTC", required = false) finishedAtMs: Long?
     ): SetIdMcpResult {
         val values = SetExecutionRequest(
             outcome,
@@ -259,7 +261,7 @@ class WorkoutMcpTools(
             reps,
             weightKg,
             durationSec,
-            distanceM
+            distanceM, startedAtMs, finishedAtMs
         )
         val command = RecordWorkoutSetCommand(
                 workoutUserId(),
@@ -294,9 +296,11 @@ override fun correctWorkoutSet(
     @McpToolParam(
         description = "Distance in meters, when applicable",
         required = false
-    ) distanceM: java.math.BigDecimal?
+    ) distanceM: java.math.BigDecimal?,
+        @McpToolParam(description = "Set start time as Unix epoch milliseconds UTC", required = false) startedAtMs: Long?,
+        @McpToolParam(description = "Set finish time as Unix epoch milliseconds UTC", required = false) finishedAtMs: Long?
 ): OperationMcpResult {
-    val values = SetExecutionRequest(outcome, null, setKind, reps, weightKg, durationSec, distanceM)
+    val values = SetExecutionRequest(outcome, null, setKind, reps, weightKg, durationSec, distanceM, startedAtMs, finishedAtMs)
     val command = UpdateWorkoutSetCommand(
             workoutUserId(),
             parseMcpUuid(workoutId, "workout_id"),

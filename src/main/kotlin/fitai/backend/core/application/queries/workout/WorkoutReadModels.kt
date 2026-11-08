@@ -52,6 +52,8 @@ data class SetExecutionDetail(
     val weightKg: BigDecimal?,
     val durationSec: Int?,
     val distanceM: BigDecimal?,
+    val startedAt: Instant?,
+    val finishedAt: Instant?,
 )
 
 data class ExerciseExecutionDetail(

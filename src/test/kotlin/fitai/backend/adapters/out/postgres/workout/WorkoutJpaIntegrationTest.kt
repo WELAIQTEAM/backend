@@ -171,11 +171,18 @@ class WorkoutJpaIntegrationTest {
         )).getOrThrow()
         val setId = commands.recordSet(RecordWorkoutSetCommand(
             userId, workoutId, executionId,
-            SetValues(SetOutcome.PERFORMED, plan.sets.single().id, reps = 8, weightKg = BigDecimal("50")),
+            SetValues(SetOutcome.PERFORMED, plan.sets.single().id, reps = 8, weightKg = BigDecimal("50"),
+                startedAt = Instant.ofEpochMilli(1000), finishedAt = Instant.ofEpochMilli(2000)),
         )).getOrThrow()
         commands.finish(FinishWorkoutCommand(userId, workoutId)).getOrThrow()
         assertEquals("finished", reads.findById(userId, workoutId)!!.summary.status)
-        assertEquals(setId, reads.findById(userId, workoutId)!!.executions.single().sets.single().id)
+        val savedSet = reads.findById(userId, workoutId)!!.executions.single().sets.single()
+        assertEquals(setId, savedSet.id)
+        assertEquals(Instant.ofEpochMilli(1000), savedSet.startedAt)
+        assertEquals(Instant.ofEpochMilli(2000), savedSet.finishedAt)
+        val restoredSet = workouts.findForUpdate(userId, workoutId)!!.exerciseExecutions.single().sets.single()
+        assertEquals(savedSet.startedAt, restoredSet.startedAt)
+        assertEquals(savedSet.finishedAt, restoredSet.finishedAt)
     }
 
     @Test

@@ -92,7 +92,9 @@ interface WorkoutMcpApi {
         @McpToolParam(description = "Number of repetitions, when applicable", required = false) reps: Int?,
         @McpToolParam(description = "Weight in kilograms, when applicable", required = false) weightKg: java.math.BigDecimal?,
         @McpToolParam(description = "Duration in seconds, when applicable", required = false) durationSec: Int?,
-        @McpToolParam(description = "Distance in meters, when applicable", required = false) distanceM: java.math.BigDecimal?
+        @McpToolParam(description = "Distance in meters, when applicable", required = false) distanceM: java.math.BigDecimal?,
+        @McpToolParam(description = "Set start time as Unix epoch milliseconds UTC", required = false) startedAtMs: Long?,
+        @McpToolParam(description = "Set finish time as Unix epoch milliseconds UTC", required = false) finishedAtMs: Long?
     ): SetIdMcpResult
 
     @McpTool(name = "correct_workout_set", description = "Correct a recorded set while preserving its plan link. For performed sets: reps requires reps and optionally weight; reps_weight requires both. duration requires duration and optionally distance; distance_duration requires both.")
@@ -104,7 +106,9 @@ interface WorkoutMcpApi {
         @McpToolParam(description = "Number of repetitions, when applicable", required = false) reps: Int?,
         @McpToolParam(description = "Weight in kilograms, when applicable", required = false) weightKg: java.math.BigDecimal?,
         @McpToolParam(description = "Duration in seconds, when applicable", required = false) durationSec: Int?,
-        @McpToolParam(description = "Distance in meters, when applicable", required = false) distanceM: java.math.BigDecimal?
+        @McpToolParam(description = "Distance in meters, when applicable", required = false) distanceM: java.math.BigDecimal?,
+        @McpToolParam(description = "Set start time as Unix epoch milliseconds UTC", required = false) startedAtMs: Long?,
+        @McpToolParam(description = "Set finish time as Unix epoch milliseconds UTC", required = false) finishedAtMs: Long?
     ): OperationMcpResult
 
     @McpTool(

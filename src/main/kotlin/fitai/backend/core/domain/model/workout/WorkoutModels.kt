@@ -2,6 +2,7 @@ package fitai.backend.core.domain.model.workout
 
 import fitai.backend.core.domain.model.exercise.MeasurementType
 import java.math.BigDecimal
+import java.time.Instant
 import java.util.UUID
 
 enum class WorkoutStatus { SCHEDULED, IN_PROGRESS, FINISHED }
@@ -34,6 +35,8 @@ data class SetValues(
     val weightKg: BigDecimal? = null,
     val durationSec: Int? = null,
     val distanceM: BigDecimal? = null,
+    val startedAt: Instant? = null,
+    val finishedAt: Instant? = null,
 )
 
 data class PendingSet(val exerciseExecutionId: UUID, val plannedSetId: UUID)

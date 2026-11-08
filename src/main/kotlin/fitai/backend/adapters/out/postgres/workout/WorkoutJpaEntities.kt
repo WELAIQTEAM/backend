@@ -187,6 +187,9 @@ class SetExecutionJpaEntity(@field:Id @field:Column(name = "id", nullable = fals
     @field:Column(name = "duration_sec") var durationSec: Int? = null
     @field:Column(name = "distance_m", precision = 10, scale = 2) var distanceM: BigDecimal? = null
 
+    @field:Column(name = "started_at") var startedAt: Instant? = null
+    @field:Column(name = "finished_at") var finishedAt: Instant? = null
+
     fun updateFrom(source: SetExecution) {
         plannedSetId = source.plannedSetId
         outcome = source.outcome.toWire()
@@ -196,5 +199,7 @@ class SetExecutionJpaEntity(@field:Id @field:Column(name = "id", nullable = fals
         weightKg = source.actualValues?.weightKg
         durationSec = source.actualValues?.durationSec
         distanceM = source.actualValues?.distanceM
+        startedAt = source.startedAt
+        finishedAt = source.finishedAt
     }
 }
