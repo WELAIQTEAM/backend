@@ -82,3 +82,7 @@ data class CorrectSkippedExerciseCommand(
     val sets: List<SetValues>,
     val notes: String?,
 )
+
+data class CreateWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val plannedExerciseIds: List<UUID>)
+data class UpdateWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val supersetId: UUID, val plannedExerciseIds: List<UUID>)
+data class RemoveWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val supersetId: UUID)

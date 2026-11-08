@@ -69,6 +69,18 @@ interface WorkoutApi {
         @RequestBody body: ReplaceWorkoutPlanRequest,
     ): ResponseEntity<WorkoutResponse>
 
+    @Operation(summary = "Create a planned superset before the workout starts")
+    @PostMapping("/{workoutId}/supersets")
+    fun createSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: SupersetRequest): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Replace the exercises in a planned superset")
+    @PutMapping("/{workoutId}/supersets/{supersetId}")
+    fun updateSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable supersetId: UUID, @RequestBody body: SupersetRequest): ResponseEntity<WorkoutResponse>
+
+    @Operation(summary = "Dissolve a planned superset and keep its exercises")
+    @DeleteMapping("/{workoutId}/supersets/{supersetId}")
+    fun removeSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable supersetId: UUID): ResponseEntity<WorkoutResponse>
+
     @Operation(summary = "Start a scheduled workout")
     @PostMapping("/{workoutId}/start")
     fun start(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>

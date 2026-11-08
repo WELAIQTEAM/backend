@@ -37,6 +37,9 @@ class WorkoutJpaEntity(
     var plannedExercises: MutableList<PlannedExerciseJpaEntity> = mutableListOf()
 
     @field:OneToMany(mappedBy = "workout", cascade = [CascadeType.ALL], orphanRemoval = true)
+    var supersets: MutableList<PlannedSupersetJpaEntity> = mutableListOf()
+
+    @field:OneToMany(mappedBy = "workout", cascade = [CascadeType.ALL], orphanRemoval = true)
     var executions: MutableList<ExerciseExecutionJpaEntity> = mutableListOf()
 
     fun updateFrom(domain: Workout, em: EntityManager) {
@@ -45,6 +48,19 @@ class WorkoutJpaEntity(
         startedAt = domain.startedAt
         finishedAt = domain.finishedAt
         notes = domain.notes
+
+        val desiredSupersetIds = domain.workoutPlan.supersets.map { it.id }.toSet()
+        val existingSupersetIds = supersets.map { it.id }.toSet()
+        domain.workoutPlan.supersets.filter { it.id !in existingSupersetIds }.forEach { source ->
+            supersets += PlannedSupersetJpaEntity(source.id).also { it.workout = this }
+        }
+        em.flush()
+        val groupByExercise = domain.workoutPlan.supersets.flatMap { group ->
+            group.exercises.map { it.id to group.id }
+        }.toMap()
+        plannedExercises.forEach { it.supersetId = groupByExercise[it.id] }
+        em.flush()
+        if (supersets.removeIf { it.id !in desiredSupersetIds }) em.flush()
 
         val desiredPlanIds = domain.plannedExercises.map { it.id }.toSet()
         if (plannedExercises.removeIf { it.id !in desiredPlanIds }) em.flush()
@@ -55,6 +71,7 @@ class WorkoutJpaEntity(
                 plannedExercises += it
             }
             target.updateFrom(source, em)
+            target.supersetId = groupByExercise[source.id]
         }
         em.flush()
 
@@ -72,6 +89,16 @@ class WorkoutJpaEntity(
 }
 
 @Entity
+@Table(name = "planned_supersets")
+class PlannedSupersetJpaEntity(@field:Id @field:Column(name = "id", nullable = false) var id: UUID) {
+    protected constructor() : this(UUID(0, 0))
+
+    @field:ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @field:JoinColumn(name = "workout_id", nullable = false)
+    lateinit var workout: WorkoutJpaEntity
+}
+
+@Entity
 @Table(name = "planned_exercises")
 class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = false) var id: UUID) {
     protected constructor() : this(UUID(0, 0))
@@ -80,6 +107,7 @@ class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = f
     @field:JoinColumn(name = "workout_id", nullable = false)
     lateinit var workout: WorkoutJpaEntity
 
+    @field:Column(name = "superset_id") var supersetId: UUID? = null
     @field:Column(name = "exercise_id", nullable = false) lateinit var exerciseId: UUID
     @field:Column(name = "position", nullable = false) var position: Int = 0
     @field:Column(name = "notes", columnDefinition = "text") var notes: String? = null

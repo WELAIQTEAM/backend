@@ -33,10 +33,11 @@ class Workout private constructor(
     var notes: String? = null
         private set
 
-    private var plan: PersistentList<PlannedExercise> = persistentListOf()
+    private var plan = WorkoutPlan(emptyList())
+    val workoutPlan: WorkoutPlan get() = plan
     private var actual: PersistentList<ExerciseExecution> = persistentListOf()
 
-    val plannedExercises: ImmutableList<PlannedExercise> get() = plan
+    val plannedExercises: ImmutableList<PlannedExercise> get() = plan.exercises
     val exerciseExecutions: ImmutableList<ExerciseExecution> get() = actual
     val status: WorkoutStatus
         get() = when {
@@ -47,7 +48,7 @@ class Workout private constructor(
 
     fun canDelete(): Boolean {
         return startedAt == null ||
-                (plan.isEmpty() && finishedAt == null && actual.none { execution ->
+                (plan.exercises.isEmpty() && finishedAt == null && actual.none { execution ->
                     execution.sets.any { it.outcome == SetOutcome.PERFORMED }
                 })
     }
@@ -72,21 +73,35 @@ class Workout private constructor(
             return fail("plan.frozen", "Plan is frozen after workout start")
         }
 
-        val replacement = mutableListOf<PlannedExercise>()
-        for ((position, draft) in exercises.withIndex()) {
-            val planId = UUID.randomUUID()
-            val sets = mutableListOf<PlannedSet>()
-            for ((setPosition, target) in draft.sets.withIndex()) {
-                val targets = when (val result = PlannedSetTargets.create(target, draft.measurementType)) {
-                    is Success -> result.value
-                    is DomainResult.Failure -> return result
-                }
-                sets += PlannedSet(UUID.randomUUID(), planId, setPosition, target.kind, targets)
-            }
-            replacement += PlannedExercise(planId, draft.exerciseId, position, draft.notes, sets)
+        return when (val result = WorkoutPlan.fromDrafts(exercises)) {
+            is DomainResult.Failure -> result
+            is Success -> { plan = result.value; Success(Unit) }
         }
-        plan = replacement.toPersistentList()
-        return Success(Unit)
+    }
+
+    fun createSuperset(exerciseIds: List<UUID>): DomainResult<UUID> {
+        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        val id = UUID.randomUUID()
+        return when (val result = plan.changeSuperset(id, exerciseIds, true)) {
+            is DomainResult.Failure -> result
+            is Success -> { plan = result.value; Success(id) }
+        }
+    }
+
+    fun updateSuperset(id: UUID, exerciseIds: List<UUID>): DomainResult<Unit> {
+        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        return when (val result = plan.changeSuperset(id, exerciseIds, false)) {
+            is DomainResult.Failure -> result
+            is Success -> { plan = result.value; Success(Unit) }
+        }
+    }
+
+    fun removeSuperset(id: UUID): DomainResult<Unit> {
+        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        return when (val result = plan.removeSuperset(id)) {
+            is DomainResult.Failure -> result
+            is Success -> { plan = result.value; Success(Unit) }
+        }
     }
 
     fun start(at: Instant): DomainResult<Unit> {
@@ -259,7 +274,7 @@ class Workout private constructor(
     fun completionPreview(): CompletionPreview {
         val pendingExercises = mutableListOf<UUID>()
         val pendingSets = mutableListOf<PendingSet>()
-        for (planned in plan) {
+        for (planned in plan.exercises) {
             val execution = actual.firstOrNull { it.plannedExerciseId == planned.id }
             if (execution == null || execution.outcome == ExerciseOutcome.PENDING) {
                 pendingExercises += planned.id
@@ -434,7 +449,7 @@ class Workout private constructor(
         )
     }
 
-    private fun findPlan(id: UUID?): PlannedExercise? = plan.firstOrNull { it.id == id }
+    private fun findPlan(id: UUID?): PlannedExercise? = plan.exercises.firstOrNull { it.id == id }
     private fun findExecution(id: UUID): ExerciseExecution? = actual.firstOrNull { it.id == id }
     private fun replaceExecution(updated: ExerciseExecution) {
         actual = actual.replacingAt(actual.indexOfFirst { it.id == updated.id }, updated)
@@ -456,6 +471,7 @@ class Workout private constructor(
             notes: String?,
             plannedExercises: List<PlannedExercise>,
             exerciseExecutions: List<ExerciseExecution>,
+            supersets: Map<UUID, List<UUID>> = emptyMap(),
         ): DomainResult<Workout> {
             val created = create(id, userId, title, scheduledDate, startedAt)
             if (created is DomainResult.Failure) return created
@@ -506,7 +522,14 @@ class Workout private constructor(
             ) return fail("stored_graph.invalid", "Invalid stored workout graph")
             workout.notes = notes
             workout.finishedAt = finish
-            workout.plan = plannedExercises.sortedBy { it.position }.toPersistentList()
+            var restoredPlan = WorkoutPlan(plannedExercises.sortedBy { it.position })
+            for ((supersetId, exerciseIds) in supersets) {
+                when (val result = restoredPlan.changeSuperset(supersetId, exerciseIds, true)) {
+                    is DomainResult.Failure -> return fail("stored_graph.invalid", "Invalid stored superset")
+                    is Success -> restoredPlan = result.value
+                }
+            }
+            workout.plan = restoredPlan
             workout.actual = exerciseExecutions.sortedWith(compareBy(nullsLast()) { it.position }).toPersistentList()
             return Success(workout)
         }

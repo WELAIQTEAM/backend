@@ -28,6 +28,8 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Transactional
@@ -48,6 +50,68 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var commands: WorkoutCommandHandler
     @Autowired lateinit var createWorkout: CreateWorkoutCommandHandler
     @Autowired lateinit var mvc: MockMvc
+
+    @Test
+    fun `superset HTTP commands return grouped plan and retain exercises on removal`() {
+        val userId = "superset-http-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919097, 'Superset HTTP')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919097, 'Test', 'reps')", exerciseId)
+        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS) }).getOrThrow()
+        workouts.save(workout)
+        val ids = workout.plannedExercises.map { it.id }
+        val path = "/api/v1/workouts/${workout.id}/supersets"
+        val body = """{"planned_exercise_ids":["${ids[0]}","${ids[1]}"]}"""
+        mvc.perform(post(path).with(jwt().jwt { it.subject(userId) }).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.plan[0].superset_id").exists())
+        em.clear()
+        val supersetId = workouts.findForUpdate(userId, workout.id)!!.workoutPlan.supersets.single().id
+        val expanded = """{"planned_exercise_ids":["${ids[0]}","${ids[1]}","${ids[2]}"]}"""
+        mvc.perform(put("$path/$supersetId").with(jwt().jwt { it.subject(userId) }).contentType(MediaType.APPLICATION_JSON).content(expanded))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.plan[2].superset_id").value(supersetId.toString()))
+        mvc.perform(delete("$path/$supersetId").with(jwt().jwt { it.subject(userId) }))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.plan.length()").value(3))
+            .andExpect(jsonPath("$.plan[0].superset_id").doesNotExist())
+    }
+
+    @Test
+    fun `superset membership survives reload edits and removal`() {
+        val userId = "superset-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919098, 'Superset test')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Test', 'reps')", exerciseId)
+        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workout.replacePlan(List(3) {
+            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10)))
+        }).getOrThrow()
+        val ids = workout.plannedExercises.map { it.id }
+        val supersetId = workout.createSuperset(ids.take(2)).getOrThrow()
+        workouts.save(workout)
+        em.clear()
+
+        val loaded = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(ids.take(2), loaded.workoutPlan.supersets.single().exercises.map { it.id })
+        assertEquals(supersetId, loaded.workoutPlan.supersets.single().id)
+        loaded.updateSuperset(supersetId, ids).getOrThrow()
+        workouts.save(loaded)
+        em.clear()
+
+        val updated = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(ids, updated.workoutPlan.supersets.single().exercises.map { it.id })
+        updated.removeSuperset(supersetId).getOrThrow()
+        workouts.save(updated)
+        em.clear()
+        val dissolved = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(0, dissolved.workoutPlan.supersets.size)
+        assertEquals(ids, dissolved.plannedExercises.map { it.id })
+        workouts.delete(dissolved)
+    }
 
     @Test
     fun `workout responses include full unique catalog exercises from plan and executions`() {

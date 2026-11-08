@@ -40,6 +40,7 @@ data class PlannedExerciseDetail(
     val position: Int,
     val notes: String?,
     val sets: List<PlannedSetDetail>,
+    val supersetId: UUID? = null,
 )
 
 data class SetExecutionDetail(

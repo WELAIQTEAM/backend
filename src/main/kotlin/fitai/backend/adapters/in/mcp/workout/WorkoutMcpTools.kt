@@ -89,6 +89,26 @@ class WorkoutMcpTools(
         )
     }
 
+    @McpTool(name = "create_workout_superset", description = "Group at least two adjacent planned exercises with equal set counts before starting the workout.")
+    override fun createWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUIDs, not catalog exercise IDs") plannedExerciseIds: List<String>): WorkoutResponse {
+        val id = parseMcpUuid(workoutId, "workout_id")
+        val command = CreateWorkoutSupersetCommand(workoutUserId(), id, plannedExerciseIds.map { parseMcpUuid(it, "planned_exercise_id") })
+        return commands.createSuperset(command).fold(onSuccess = { workoutResponse(id) }, onFailure = { throw IllegalArgumentException(it.message) })
+    }
+
+    @McpTool(name = "update_workout_superset", description = "Replace the planned exercises in a superset before starting the workout.")
+    override fun updateWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Superset UUID") supersetId: String, @McpToolParam(description = "Adjacent planned exercise UUIDs with equal set counts") plannedExerciseIds: List<String>): WorkoutResponse {
+        val id = parseMcpUuid(workoutId, "workout_id")
+        val command = UpdateWorkoutSupersetCommand(workoutUserId(), id, parseMcpUuid(supersetId, "superset_id"), plannedExerciseIds.map { parseMcpUuid(it, "planned_exercise_id") })
+        return commands.updateSuperset(command).fold(onSuccess = { workoutResponse(id) }, onFailure = { throw IllegalArgumentException(it.message) })
+    }
+
+    @McpTool(name = "remove_workout_superset", description = "Dissolve a planned superset while retaining its exercises.")
+    override fun removeWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Superset UUID") supersetId: String): WorkoutResponse {
+        val id = parseMcpUuid(workoutId, "workout_id")
+        return commands.removeSuperset(RemoveWorkoutSupersetCommand(workoutUserId(), id, parseMcpUuid(supersetId, "superset_id"))).fold(onSuccess = { workoutResponse(id) }, onFailure = { throw IllegalArgumentException(it.message) })
+    }
+
     @McpTool(name = "start_workout", description = "Start an existing scheduled workout and freeze its plan.")
     override fun startWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): WorkoutResponse {
         val id = parseMcpUuid(workoutId, "workout_id")

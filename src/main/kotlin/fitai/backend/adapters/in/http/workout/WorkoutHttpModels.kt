@@ -47,6 +47,7 @@ data class PlannedExerciseResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String?,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val sets: List<PlannedSetResponse>,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val supersetId: UUID? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -136,6 +137,7 @@ internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
                     set.targetWeightKg, set.targetDurationSec, set.targetDistanceM,
                 )
             },
+            exercise.supersetId,
         )
     },
     executions.map { execution ->

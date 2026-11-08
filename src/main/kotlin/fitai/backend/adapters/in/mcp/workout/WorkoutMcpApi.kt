@@ -32,6 +32,15 @@ interface WorkoutMcpApi {
         @McpToolParam(description = "Complete ordered replacement plan: each exercise has exerciseId (catalog UUID), optional notes, and sets; each set has setKind (working or warmup), minReps, maxReps, targetWeightKg, targetDurationSec, and targetDistanceM") exercises: List<PlannedExerciseRequest>,
     ): WorkoutResponse
 
+    @McpTool(name = "create_workout_superset", description = "Group at least two adjacent planned exercises with equal set counts before starting the workout.")
+    fun createWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUIDs, not catalog exercise IDs") plannedExerciseIds: List<String>): WorkoutResponse
+
+    @McpTool(name = "update_workout_superset", description = "Replace the planned exercises in a superset before starting the workout.")
+    fun updateWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Superset UUID") supersetId: String, @McpToolParam(description = "Adjacent planned exercise UUIDs with equal set counts") plannedExerciseIds: List<String>): WorkoutResponse
+
+    @McpTool(name = "remove_workout_superset", description = "Dissolve a planned superset while retaining its exercises.")
+    fun removeWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Superset UUID") supersetId: String): WorkoutResponse
+
     @McpTool(name = "start_workout", description = "Start an existing scheduled workout and freeze its plan.")
     fun startWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): WorkoutResponse
 

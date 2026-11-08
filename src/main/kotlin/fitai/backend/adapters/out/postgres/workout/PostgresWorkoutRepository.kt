@@ -51,6 +51,8 @@ class PostgresWorkoutRepository(private val em: EntityManager) : WorkoutReposito
         em.flush()
         row.plannedExercises.clear()
         em.flush()
+        row.supersets.clear()
+        em.flush()
         em.remove(row)
         em.flush()
     }

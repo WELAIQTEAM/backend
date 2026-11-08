@@ -61,6 +61,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
             },
         )
     },
+    supersets.associate { group -> group.id to plannedExercises.filter { it.supersetId == group.id }.map { it.id } },
 ).getOrThrow()
 
 internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(
@@ -74,6 +75,7 @@ internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(
                     set.targetWeightKg, set.targetDurationSec, set.targetDistanceM,
                 )
             },
+            plan.supersetId,
         )
     },
     executions.sortedWith(compareBy(nullsLast()) { it.position }).map { execution ->

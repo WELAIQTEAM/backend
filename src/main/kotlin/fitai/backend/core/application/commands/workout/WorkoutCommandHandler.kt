@@ -10,7 +10,7 @@ import fitai.backend.shared.domain.DomainResult
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.util.UUID
+import java.util.*
 
 @Service
 @Transactional
@@ -36,6 +36,15 @@ class WorkoutCommandHandler(
             }
             workout.replacePlan(drafts)
         }
+
+    fun createSuperset(command: CreateWorkoutSupersetCommand): DomainResult<UUID> =
+        change(command.userId, command.workoutId) { it.createSuperset(command.plannedExerciseIds) }
+
+    fun updateSuperset(command: UpdateWorkoutSupersetCommand): DomainResult<Unit> =
+        change(command.userId, command.workoutId) { it.updateSuperset(command.supersetId, command.plannedExerciseIds) }
+
+    fun removeSuperset(command: RemoveWorkoutSupersetCommand): DomainResult<Unit> =
+        change(command.userId, command.workoutId) { it.removeSuperset(command.supersetId) }
 
     fun start(command: WorkoutByIdCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { workout ->
