@@ -75,37 +75,53 @@ class Workout private constructor(
 
         return when (val result = WorkoutPlan.fromDrafts(exercises)) {
             is DomainResult.Failure -> result
-            is Success -> { plan = result.value; Success(Unit) }
+            is Success -> {
+                plan = result.value; Success(Unit)
+            }
         }
     }
 
     fun createSuperset(exerciseIds: List<UUID>): DomainResult<UUID> {
-        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        if (startedAt != null) {
+            return fail("plan.frozen", "Plan is frozen after workout start")
+        }
         val id = UUID.randomUUID()
         return when (val result = plan.changeSuperset(id, exerciseIds, true)) {
             is DomainResult.Failure -> result
-            is Success -> { plan = result.value; Success(id) }
+            is Success -> {
+                plan = result.value; Success(id)
+            }
         }
     }
 
     fun updateSuperset(id: UUID, exerciseIds: List<UUID>): DomainResult<Unit> {
-        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        if (startedAt != null) {
+            return fail("plan.frozen", "Plan is frozen after workout start")
+        }
         return when (val result = plan.changeSuperset(id, exerciseIds, false)) {
             is DomainResult.Failure -> result
-            is Success -> { plan = result.value; Success(Unit) }
+            is Success -> {
+                plan = result.value; Success(Unit)
+            }
         }
     }
 
     fun removeSuperset(id: UUID): DomainResult<Unit> {
-        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
+        if (startedAt != null) {
+            return fail("plan.frozen", "Plan is frozen after workout start")
+        }
         return when (val result = plan.removeSuperset(id)) {
             is DomainResult.Failure -> result
-            is Success -> { plan = result.value; Success(Unit) }
+            is Success -> {
+                plan = result.value; Success(Unit)
+            }
         }
     }
 
     fun start(at: Instant): DomainResult<Unit> {
-        if (startedAt != null) return fail("already.started", "Workout has already started")
+        if (startedAt != null) {
+            return fail("already.started", "Workout has already started")
+        }
         val normalized = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
         startedAt = normalized
         return Success(Unit)
@@ -116,9 +132,13 @@ class Workout private constructor(
         plannedExerciseId: UUID? = null,
         notes: String? = null
     ): DomainResult<UUID> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         if (plannedExerciseId != null) {
-            if (findPlan(plannedExerciseId) == null) return missing("planned_exercise")
+            if (findPlan(plannedExerciseId) == null) {
+                return missing("planned_exercise")
+            }
             if (actual.any { it.plannedExerciseId == plannedExerciseId }) {
                 return fail("planned_exercise.resolved", "Planned exercise already has a result")
             }
@@ -139,42 +159,60 @@ class Workout private constructor(
     }
 
     fun changeSelectedExercise(executionId: UUID, actualExerciseId: UUID, notes: String?): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        if (execution.outcome != ExerciseOutcome.PENDING) return fail(
-            "selection.not_pending",
-            "Only pending exercise can be changed"
-        )
-        if (execution.sets.isNotEmpty()) return fail("selection.has_sets", "Exercise already has set records")
+        if (execution.outcome != ExerciseOutcome.PENDING) {
+            return fail(
+                "selection.not_pending",
+                "Only pending exercise can be changed"
+            )
+        }
+        if (execution.sets.isNotEmpty()) {
+            return fail("selection.has_sets", "Exercise already has set records")
+        }
         replaceExecution(execution.copy(actualExerciseId = actualExerciseId, notes = notes))
         return Success(Unit)
     }
 
     fun updateExecutionNotes(executionId: UUID, notes: String?): DomainResult<Unit> {
-        if (startedAt == null) return fail("not.started", "Workout has not started")
+        if (startedAt == null) {
+            return fail("not.started", "Workout has not started")
+        }
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
         replaceExecution(execution.copy(notes = notes))
         return Success(Unit)
     }
 
     fun cancelExerciseSelection(executionId: UUID): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        if (execution.outcome != ExerciseOutcome.PENDING) return fail(
-            "selection.not_pending",
-            "Only pending exercise can be removed"
-        )
-        if (execution.sets.any { it.outcome == SetOutcome.PERFORMED }) return fail(
-            "selection.has_performed_sets",
-            "Exercise has performed sets"
-        )
+        if (execution.outcome != ExerciseOutcome.PENDING) {
+            return fail(
+                "selection.not_pending",
+                "Only pending exercise can be removed"
+            )
+        }
+        if (execution.sets.any { it.outcome == SetOutcome.PERFORMED }) {
+            return fail(
+                "selection.has_performed_sets",
+                "Exercise has performed sets"
+            )
+        }
         actual = actual.filterNot { it.id == executionId }.toPersistentList()
         return Success(Unit)
     }
 
     fun skipExercise(plannedExerciseId: UUID): DomainResult<UUID> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
-        if (findPlan(plannedExerciseId) == null) return missing("planned_exercise")
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
+        if (findPlan(plannedExerciseId) == null) {
+            return missing("planned_exercise")
+        }
         val execution = actual.firstOrNull { it.plannedExerciseId == plannedExerciseId }
         if (execution == null) {
             val id = UUID.randomUUID()
@@ -211,12 +249,18 @@ class Workout private constructor(
     }
 
     fun recordSet(executionId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<UUID> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        if (execution.outcome == ExerciseOutcome.SKIPPED) return fail("exercise.skipped", "Exercise is skipped")
+        if (execution.outcome == ExerciseOutcome.SKIPPED) {
+            return fail("exercise.skipped", "Exercise is skipped")
+        }
         val result = buildSet(execution, values, UUID.randomUUID(), null, measurementType)
-        if (result is DomainResult.Failure) return result
-        val set = (result as DomainResult.Success).value
+        if (result is DomainResult.Failure) {
+            return result
+        }
+        val set = (result as Success).value
         replaceExecution(
             execution.copy(
                 outcome = if (set.outcome == SetOutcome.PERFORMED) ExerciseOutcome.PERFORMED else execution.outcome,
@@ -227,14 +271,18 @@ class Workout private constructor(
     }
 
     fun updateSet(setId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<Unit> {
-        if (startedAt == null) return fail("not.started", "Workout has not started")
+        if (startedAt == null) {
+            return fail("not.started", "Workout has not started")
+        }
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
         val current = execution.sets.first { it.id == setId }
         val othersPerformed = execution.sets.any { it.id != setId && it.outcome == SetOutcome.PERFORMED }
         if (finishedAt != null && current.outcome == SetOutcome.PERFORMED &&
             values.outcome == SetOutcome.SKIPPED && !othersPerformed
-        ) return fail("finished.last_set", "Finished exercise needs a performed set")
+        ) {
+            return fail("finished.last_set", "Finished exercise needs a performed set")
+        }
         val result = buildSet(
             execution,
             values.copy(plannedSetId = current.plannedSetId),
@@ -242,8 +290,10 @@ class Workout private constructor(
             current.position,
             measurementType,
         )
-        if (result is DomainResult.Failure) return result
-        val updated = (result as DomainResult.Success).value
+        if (result is DomainResult.Failure) {
+            return result
+        }
+        val updated = (result as Success).value
         val newOutcome = when {
             updated.outcome == SetOutcome.PERFORMED -> ExerciseOutcome.PERFORMED
             !othersPerformed && finishedAt == null -> ExerciseOutcome.PENDING
@@ -258,7 +308,9 @@ class Workout private constructor(
     }
 
     fun deleteSet(setId: UUID): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
         val remaining = execution.sets.filterNot { it.id == setId }
@@ -296,14 +348,18 @@ class Workout private constructor(
         expectedExercises: List<UUID>,
         expectedSets: List<UUID>,
     ): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (status != WorkoutStatus.IN_PROGRESS) {
+            return notRunning()
+        }
         val preview = completionPreview()
         val setIds = preview.sets.map { it.plannedSetId }
         if (preview.exercises.isNotEmpty() || setIds.isNotEmpty() || expectedExercises.isNotEmpty() || expectedSets.isNotEmpty()) {
             if (!confirmSkips || expectedExercises.size != preview.exercises.size ||
                 expectedExercises.toSet() != preview.exercises.toSet() || expectedSets.size != setIds.size ||
                 expectedSets.toSet() != setIds.toSet()
-            ) return fail("completion.changed", "Remaining skips changed; refresh completion preview")
+            ) {
+                return fail("completion.changed", "Remaining skips changed; refresh completion preview")
+            }
         }
         if (actual.none { execution -> execution.sets.any { it.outcome == SetOutcome.PERFORMED } }) {
             return fail("completion.empty", "Empty workout cannot be finished")
@@ -347,9 +403,13 @@ class Workout private constructor(
     }
 
     fun correctFinishTime(at: Instant): DomainResult<Unit> {
-        if (finishedAt == null) return fail("not.finished", "Workout is not finished")
+        if (finishedAt == null) {
+            return fail("not.finished", "Workout is not finished")
+        }
         val corrected = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
-        if (corrected < startedAt) return fail("time.before_start", "Finish time must follow start time")
+        if (corrected < startedAt) {
+            return fail("time.before_start", "Finish time must follow start time")
+        }
 
         finishedAt = corrected
         return Success(Unit)
@@ -362,7 +422,9 @@ class Workout private constructor(
         notes: String?,
         measurementType: MeasurementType,
     ): DomainResult<Unit> {
-        if (finishedAt == null) return fail("not.finished", "Workout is not finished")
+        if (finishedAt == null) {
+            return fail("not.finished", "Workout is not finished")
+        }
         val execution = findExecution(executionId) ?: return missing("exercise_execution")
         if (execution.outcome != ExerciseOutcome.SKIPPED || execution.plannedExerciseId == null) {
             return fail("correction.not_skipped", "Only a skipped planned exercise can be corrected")
@@ -391,7 +453,7 @@ class Workout private constructor(
             val result = buildSet(corrected.copy(sets = results), value, UUID.randomUUID(), position, measurementType)
             if (result is DomainResult.Failure) return result
 
-            val set = (result as DomainResult.Success).value
+            val set = (result as Success).value
             results += set
             if (set.outcome == SetOutcome.PERFORMED) position++
         }
@@ -489,17 +551,17 @@ class Workout private constructor(
             val allPlannedSets = plannedExercises.flatMap { it.sets }
             val setIds = allPlannedSets.map { it.id }.toSet()
             if (setIds.size != allPlannedSets.size || plannedExercises.any { exercise ->
-                exercise.sets.any { it.plannedExerciseId != exercise.id || it.position < 0 } ||
-                    exercise.sets.map { it.position }.toSet().size != exercise.sets.size
-            }) return fail("stored_graph.invalid", "Invalid stored workout graph")
+                    exercise.sets.any { it.plannedExerciseId != exercise.id || it.position < 0 } ||
+                            exercise.sets.map { it.position }.toSet().size != exercise.sets.size
+                }) return fail("stored_graph.invalid", "Invalid stored workout graph")
             val linkedPlans = exerciseExecutions.mapNotNull { it.plannedExerciseId }
             if (linkedPlans.size != linkedPlans.toSet().size || linkedPlans.any { it !in planIds } ||
                 exerciseExecutions.any { execution ->
                     execution.outcome == ExerciseOutcome.SKIPPED &&
-                        (execution.plannedExerciseId == null || execution.actualExerciseId != null ||
-                            execution.position != null || execution.sets.isNotEmpty()) ||
-                    execution.outcome != ExerciseOutcome.SKIPPED &&
-                        (execution.actualExerciseId == null || execution.position == null || execution.position < 0)
+                            (execution.plannedExerciseId == null || execution.actualExerciseId != null ||
+                                    execution.position != null || execution.sets.isNotEmpty()) ||
+                            execution.outcome != ExerciseOutcome.SKIPPED &&
+                            (execution.actualExerciseId == null || execution.position == null || execution.position < 0)
                 }
             ) return fail("stored_graph.invalid", "Invalid stored workout graph")
             val allResults = exerciseExecutions.flatMap { it.sets }
@@ -509,15 +571,15 @@ class Workout private constructor(
                 exerciseExecutions.any { execution ->
                     execution.sets.any { set ->
                         set.plannedSetId != null && (
-                            set.plannedSetId !in setIds ||
-                                allPlannedSets.first { it.id == set.plannedSetId }.plannedExerciseId != execution.plannedExerciseId
-                            ) ||
-                            set.outcome == SetOutcome.SKIPPED &&
-                            (set.plannedSetId == null || set.position != null || set.kind != null || set.actualValues != null) ||
-                            set.outcome == SetOutcome.PERFORMED &&
-                            (set.position == null || set.position < 0 || set.kind == null || set.actualValues == null)
+                                set.plannedSetId !in setIds ||
+                                        allPlannedSets.first { it.id == set.plannedSetId }.plannedExerciseId != execution.plannedExerciseId
+                                ) ||
+                                set.outcome == SetOutcome.SKIPPED &&
+                                (set.plannedSetId == null || set.position != null || set.kind != null || set.actualValues != null) ||
+                                set.outcome == SetOutcome.PERFORMED &&
+                                (set.position == null || set.position < 0 || set.kind == null || set.actualValues == null)
                     } || execution.sets.mapNotNull { it.position }.toSet().size !=
-                        execution.sets.mapNotNull { it.position }.size
+                            execution.sets.mapNotNull { it.position }.size
                 }
             ) return fail("stored_graph.invalid", "Invalid stored workout graph")
             workout.notes = notes
