@@ -52,6 +52,31 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `add exercise and record a set by plan id via HTTP`() {
+        val userId = "add-exercise-http-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919096, 'Add exercise HTTP')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919096, 'Test', 'reps')", exerciseId)
+        val workout = Workout.startUnplanned(userId, "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        workouts.save(workout)
+        val base = "/api/v1/workouts/${workout.id}"
+        mvc.perform(post("$base/planned-exercises").with(jwt().jwt { it.subject(userId) })
+            .contentType(MediaType.APPLICATION_JSON).content("""{"exercise_id":"$exerciseId"}"""))
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.id").exists())
+        em.clear()
+        val planId = workouts.findForUpdate(userId, workout.id)!!.plannedExercises.single().id
+        mvc.perform(post("$base/planned-exercises/$planId/sets").with(jwt().jwt { it.subject(userId) })
+            .contentType(MediaType.APPLICATION_JSON).content("""{"set":{"outcome":"performed","reps":10}}"""))
+            .andExpect(status().isCreated)
+        em.clear()
+        val loaded = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(planId, loaded.exerciseExecutions.single().plannedExerciseId)
+        assertEquals(10, loaded.exerciseExecutions.single().sets.single().actualValues!!.reps)
+    }
+
+    @Test
     fun `superset HTTP commands return grouped plan and retain exercises on removal`() {
         val userId = "superset-http-${UUID.randomUUID()}"
         val exerciseId = UUID.randomUUID()
@@ -88,7 +113,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Test', 'reps')", exerciseId)
         val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(3) {
-            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10)))
+            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)))
         }).getOrThrow()
         val ids = workout.plannedExercises.map { it.id }
         val supersetId = workout.createSuperset(ids.take(2)).getOrThrow()

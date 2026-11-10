@@ -98,3 +98,7 @@ private fun parseOutcome(value: String): SetOutcome = SetOutcome.entries.firstOr
 } ?: throw IllegalArgumentException("Invalid set outcome")
 
 data class SupersetRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "IDs of adjacent planned exercises, with equal set counts") val plannedExerciseIds: List<UUID>)
+
+
+data class AddWorkoutExerciseRequest(val exerciseId: UUID, val notes: String? = null)
+data class RecordPlannedExerciseSetRequest(val actualExerciseId: UUID? = null, val set: SetExecutionRequest)

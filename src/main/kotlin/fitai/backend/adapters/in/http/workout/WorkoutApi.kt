@@ -85,6 +85,14 @@ interface WorkoutApi {
     @PostMapping("/{workoutId}/start")
     fun start(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
 
+    @Operation(summary = "Add an exercise to an in-progress workout")
+    @PostMapping("/{workoutId}/planned-exercises")
+    fun addExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: AddWorkoutExerciseRequest): ResponseEntity<WorkoutIdResponse>
+
+    @Operation(summary = "Record a set for a planned exercise, creating its execution if needed")
+    @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/sets")
+    fun recordPlannedExerciseSet(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse>
+
     @Operation(summary = "Select an exercise")
     @PostMapping("/{workoutId}/exercise-executions")
     fun selectExercise(

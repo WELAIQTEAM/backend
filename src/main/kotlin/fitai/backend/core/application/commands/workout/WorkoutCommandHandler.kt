@@ -62,6 +62,23 @@ class WorkoutCommandHandler(
         return DomainResult.Success(Unit)
     }
 
+    fun addExercise(command: AddWorkoutExerciseCommand): DomainResult<UUID> =
+        change(command.userId, command.workoutId) { workout ->
+            if (exercises.measurementType(command.exerciseId) == null) return@change failure("exercise.not_found", "Exercise was not found")
+            workout.addExercise(command.exerciseId, command.notes)
+        }
+
+    fun recordPlannedExerciseSet(command: RecordPlannedExerciseSetCommand): DomainResult<UUID> =
+        change(command.userId, command.workoutId) { workout ->
+            val planned = workout.plannedExercises.firstOrNull { it.id == command.plannedExerciseId }
+                ?: return@change failure("planned_exercise.not_found", "Planned exercise was not found")
+            val existing = workout.exerciseExecutions.firstOrNull { it.plannedExerciseId == planned.id }
+            val exerciseId = command.actualExerciseId ?: existing?.actualExerciseId ?: planned.exerciseId
+            val type = exercises.measurementType(exerciseId)
+                ?: return@change failure("exercise.not_found", "Exercise was not found")
+            workout.recordPlannedExerciseSet(planned.id, command.actualExerciseId, command.values, type)
+        }
+
     fun selectExercise(command: SelectWorkoutExerciseCommand): DomainResult<UUID> =
         change(command.userId, command.workoutId) { workout ->
             if (exercises.measurementType(command.actualExerciseId) == null) {

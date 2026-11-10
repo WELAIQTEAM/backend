@@ -47,6 +47,12 @@ interface WorkoutMcpApi {
     @McpTool(name = "delete_unstarted_workout", description = "Delete an unstarted or empty unplanned workout.")
     fun deleteUnstartedWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): OperationMcpResult
 
+    @McpTool(name = "add_workout_exercise", description = "Add an exercise to an in-progress workout and return its planned exercise ID.")
+    fun addWorkoutExercise(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Catalog exercise UUID") exerciseId: String, @McpToolParam(description = "Optional exercise notes", required = false) notes: String?): WorkoutIdResponse
+
+    @McpTool(name = "record_planned_workout_set", description = "Record a set by planned exercise ID; the execution is created automatically if needed.")
+    fun recordPlannedWorkoutSet(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Optional replacement catalog exercise UUID", required = false) actualExerciseId: String?, @McpToolParam(description = "Set outcome and actual values, with optional plannedSetId") set: SetExecutionRequest): SetIdMcpResult
+
     @McpTool(
         name = "select_workout_exercise",
         description = "Select a planned, replacement, or added exercise as pending."

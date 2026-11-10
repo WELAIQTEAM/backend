@@ -131,6 +131,18 @@ class WorkoutMcpTools(
         )
     }
 
+    @McpTool(name = "add_workout_exercise", description = "Add an exercise to an in-progress workout and return its planned exercise ID.")
+    override fun addWorkoutExercise(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Catalog exercise UUID") exerciseId: String, @McpToolParam(description = "Optional exercise notes", required = false) notes: String?): WorkoutIdResponse =
+        commands.addExercise(AddWorkoutExerciseCommand(workoutUserId(), parseMcpUuid(workoutId, "workout_id"), parseMcpUuid(exerciseId, "exercise_id"), notes)).fold(
+            onSuccess = { WorkoutIdResponse(it) }, onFailure = { throw IllegalArgumentException(it.message) },
+        )
+
+    @McpTool(name = "record_planned_workout_set", description = "Record a set by planned exercise ID; the execution is created automatically if needed.")
+    override fun recordPlannedWorkoutSet(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Optional replacement catalog exercise UUID", required = false) actualExerciseId: String?, @McpToolParam(description = "Set outcome and actual values, with optional plannedSetId") set: SetExecutionRequest): SetIdMcpResult =
+        commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(workoutUserId(), parseMcpUuid(workoutId, "workout_id"), parseMcpUuid(plannedExerciseId, "planned_exercise_id"), actualExerciseId?.let { parseMcpUuid(it, "actual_exercise_id") }, set.toValues())).fold(
+            onSuccess = { SetIdMcpResult(it) }, onFailure = { throw IllegalArgumentException(it.message) },
+        )
+
     @McpTool(
         name = "select_workout_exercise",
         description = "Select a planned, replacement, or added exercise as pending."

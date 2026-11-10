@@ -32,6 +32,13 @@ class WorkoutPlan internal constructor(
         }
     }
 
+    internal fun appendExercise(exerciseId: UUID, notes: String?): Pair<WorkoutPlan, UUID> {
+        val id = UUID.randomUUID()
+        val position = (exercises.maxOfOrNull { it.position } ?: -1) + 1
+        val exercise = PlannedExercise(id, exerciseId, position, notes, emptyList())
+        return WorkoutPlan(exercises + exercise, supersets) to id
+    }
+
     internal fun changeSuperset(id: UUID, exerciseIds: List<UUID>, creating: Boolean): DomainResult<WorkoutPlan> {
         if (creating && supersets.any { it.id == id } || !creating && supersets.none { it.id == id }) {
             return DomainResult.failure("workout.superset.missing", "Superset already exists or was not found")

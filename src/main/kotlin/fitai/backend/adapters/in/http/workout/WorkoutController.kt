@@ -148,6 +148,18 @@ class WorkoutController(
         )
     }
 
+    override fun addExercise(jwt: Jwt, workoutId: UUID, body: AddWorkoutExerciseRequest): ResponseEntity<WorkoutIdResponse> =
+        commands.addExercise(AddWorkoutExerciseCommand(userId(jwt), workoutId, body.exerciseId, body.notes)).fold(
+            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
+
+    override fun recordPlannedExerciseSet(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse> =
+        commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(userId(jwt), workoutId, plannedExerciseId, body.actualExerciseId, body.set.toValues())).fold(
+            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
+
     override fun selectExercise(
         jwt: Jwt, workoutId: UUID, body: SelectWorkoutExerciseRequest,
     ): ResponseEntity<WorkoutIdResponse> {

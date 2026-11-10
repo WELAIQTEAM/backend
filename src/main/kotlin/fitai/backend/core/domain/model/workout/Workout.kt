@@ -127,6 +127,41 @@ class Workout private constructor(
         return Success(Unit)
     }
 
+    fun addExercise(exerciseId: UUID, notes: String? = null): DomainResult<UUID> {
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        val (updated, id) = plan.appendExercise(exerciseId, notes)
+        plan = updated
+        return Success(id)
+    }
+
+    fun recordPlannedExerciseSet(
+        plannedExerciseId: UUID,
+        actualExerciseId: UUID?,
+        values: SetValues,
+        measurementType: MeasurementType,
+    ): DomainResult<UUID> {
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        val planned = findPlan(plannedExerciseId) ?: return missing("planned_exercise")
+        val existing = actual.firstOrNull { it.plannedExerciseId == plannedExerciseId }
+        if (existing?.outcome == ExerciseOutcome.SKIPPED) return fail("exercise.skipped", "Exercise is skipped")
+        if (existing != null && actualExerciseId != null && actualExerciseId != existing.actualExerciseId) {
+            return fail("exercise.actual_mismatch", "Selected exercise differs from existing execution")
+        }
+        val execution = existing ?: ExerciseExecution(
+            UUID.randomUUID(), plannedExerciseId, actualExerciseId ?: planned.exerciseId,
+            ExerciseOutcome.PENDING, nextExercisePosition(), null, emptyList(),
+        )
+        val result = buildSet(execution, values, UUID.randomUUID(), null, measurementType)
+        if (result is DomainResult.Failure) return result
+        val set = (result as Success).value
+        val updated = execution.copy(
+            outcome = if (set.outcome == SetOutcome.PERFORMED) ExerciseOutcome.PERFORMED else execution.outcome,
+            sets = execution.sets + set,
+        )
+        if (existing == null) actual = actual.adding(updated) else replaceExecution(updated)
+        return Success(set.id)
+    }
+
     fun selectExercise(
         actualExerciseId: UUID,
         plannedExerciseId: UUID? = null,
