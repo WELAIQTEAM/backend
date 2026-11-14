@@ -21,7 +21,7 @@ class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutRead
         scheduledTo: LocalDate?,
         limit: Int,
         offset: Int,
-    ): List<WorkoutSummary> {
+    ): List<WorkoutDetail> {
         val where = mutableListOf("w.userId = :userId")
         if (status != null) {
             val predicates = status.distinct().map { value ->
@@ -45,7 +45,7 @@ class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutRead
         ).setParameter("userId", userId)
         if (scheduledFrom != null) query.setParameter("scheduledFrom", scheduledFrom)
         if (scheduledTo != null) query.setParameter("scheduledTo", scheduledTo)
-        return query.setFirstResult(offset).setMaxResults(limit).resultList.map { it.toSummary() }
+        return query.setFirstResult(offset).setMaxResults(limit).resultList.map { it.toDetail() }
     }
 
     @Transactional(readOnly = true)

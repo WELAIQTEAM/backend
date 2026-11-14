@@ -26,6 +26,8 @@ data class WorkoutSummaryResponse(
     val notes: String?,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val status: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Full catalog details for exercises referenced by the plan and executions")
+    val exercises: List<ExerciseDetailView>,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -116,8 +118,9 @@ data class WorkoutErrorResponse(
     ) val workoutId: String? = null
 )
 
-internal fun WorkoutSummary.toHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
-    id, title, scheduledDate, startedAt?.toEpochMilli(), finishedAt?.toEpochMilli(), notes, status,
+internal fun WorkoutDetail.toListHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
+    summary.id, summary.title, summary.scheduledDate, summary.startedAt?.toEpochMilli(),
+    summary.finishedAt?.toEpochMilli(), summary.notes, summary.status, exercises,
 )
 
 internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(

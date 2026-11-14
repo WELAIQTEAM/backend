@@ -1,5 +1,7 @@
 package fitai.backend.config.security
 
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -14,17 +16,23 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint
+import java.time.Instant
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springaicommunity.mcp.security.server.config.McpServerOAuth2Configurer
 
 @Configuration
-class SecurityConfig(
+class SecurityConfig @Autowired constructor(
     @Value("\${fitai.auth.issuer}") private val configuredIssuer: String,
     @Value("\${fitai.auth.audience}") private val audience: String,
     @Value("\${fitai.auth.mcp-audience}") private val mcpAudience: String,
+    @Value("\${fitai.auth.log-failures:false}") private val logAuthFailures: Boolean = false,
 ) {
+    private val log = LoggerFactory.getLogger(SecurityConfig::class.java)
+
     @Bean
     @Order(1)
     fun mcpSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -62,7 +70,17 @@ class SecurityConfig(
                     .requestMatchers(HttpMethod.PUT, "/api/v1/me").authenticated()
                     .anyRequest().authenticated()
             }
-            .oauth2ResourceServer { it.jwt { jwt -> jwt.decoder(jwtDecoder()) } }
+            .oauth2ResourceServer { resource ->
+                resource.jwt { jwt -> jwt.decoder(jwtDecoder()) }
+                resource.authenticationEntryPoint { request, response, exception ->
+                    if (logAuthFailures) {
+                        val bearerPresent = request.getHeader("Authorization")?.startsWith("Bearer ", ignoreCase = true) == true
+                        log.warn("Authentication failed: method={} path={} bearer_present={} error_type={}",
+                            request.method, request.requestURI, bearerPresent, exception.javaClass.simpleName)
+                    }
+                    BearerTokenAuthenticationEntryPoint().commence(request, response, exception)
+                }
+            }
         return http.build()
     }
 
@@ -76,7 +94,17 @@ class SecurityConfig(
             .jwsAlgorithm(SignatureAlgorithm.ES384)
             .build()
         decoder.setJwtValidator(tokenValidator(expectedAudience))
-        return decoder
+        return JwtDecoder { token ->
+            try {
+                decoder.decode(token)
+            } catch (exception: JwtException) {
+                if (logAuthFailures) {
+                    log.warn("JWT rejected: error_type={} (check token format, signature and JWKS availability; claim failures are logged separately)",
+                        exception.javaClass.simpleName)
+                }
+                throw exception
+            }
+        }
     }
 
     fun tokenValidator(expectedAudience: String = audience): OAuth2TokenValidator<Jwt> {
@@ -95,6 +123,17 @@ class SecurityConfig(
             .issuer(issuer)
             .audience(expectedAudience)
             .build()
-        return DelegatingOAuth2TokenValidator(accessToken, requiredClaims)
+        val validator = DelegatingOAuth2TokenValidator(accessToken, requiredClaims)
+        return OAuth2TokenValidator { jwt ->
+            val result = validator.validate(jwt)
+            if (logAuthFailures && result.hasErrors()) {
+                val now = Instant.now()
+                log.warn("JWT claims rejected: issuer_matches={} audience_matches={} subject_present={} issued_at_present={} expires_at_present={} expired={} access_token_type={} expected_issuer={} expected_audience={}",
+                    jwt.issuer?.toString()?.trimEnd('/') == issuer, expectedAudience in jwt.audience.orEmpty(),
+                    !jwt.subject.isNullOrBlank(), jwt.issuedAt != null, jwt.expiresAt != null,
+                    jwt.expiresAt?.isBefore(now) == true, jwt.headers["typ"] == "at+jwt", issuer, expectedAudience)
+            }
+            result
+        }
     }
 }

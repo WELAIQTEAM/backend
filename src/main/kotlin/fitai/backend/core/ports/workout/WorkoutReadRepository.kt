@@ -19,7 +19,7 @@ interface WorkoutReadRepository {
         scheduledTo: LocalDate?,
         limit: Int,
         offset: Int,
-    ): List<WorkoutSummary>
+    ): List<WorkoutDetail>
 
     fun findById(userId: String, workoutId: UUID): WorkoutDetail?
 

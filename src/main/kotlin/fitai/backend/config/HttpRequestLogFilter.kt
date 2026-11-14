@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component
 import org.springframework.web.util.ContentCachingRequestWrapper
 import org.springframework.web.filter.OncePerRequestFilter
 import java.nio.charset.Charset
-import java.nio.charset.StandardCharsets
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -39,14 +38,20 @@ class HttpRequestLogFilter(
             status = response.status
         } finally {
             val durationMs = (System.nanoTime() - startedAt) / 1_000_000
+            val errorCode = request.getAttribute(ERROR_CODE_ATTRIBUTE) as? String
+            val errorSuffix = errorCode?.let { " errorCode=$it" } ?: ""
             if (requestToUse is ContentCachingRequestWrapper) {
                 val body = requestToUse.contentAsByteArray
                     .toString(Charset.forName(requestToUse.characterEncoding))
                     .take(maxLoggedBodyChars)
-                log.info("HTTP {} {} body={} -> {} ({} ms)", request.method, url, body, status, durationMs)
+                log.info("HTTP {} {} body={} -> {} ({} ms){}", request.method, url, body, status, durationMs, errorSuffix)
             } else {
-                log.info("HTTP {} {} -> {} ({} ms)", request.method, url, status, durationMs)
+                log.info("HTTP {} {} -> {} ({} ms){}", request.method, url, status, durationMs, errorSuffix)
             }
         }
+    }
+
+    companion object {
+        const val ERROR_CODE_ATTRIBUTE = "fitai.http.errorCode"
     }
 }

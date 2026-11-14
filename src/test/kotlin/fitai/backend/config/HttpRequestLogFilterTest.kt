@@ -2,6 +2,9 @@ package fitai.backend.config
 
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletResponse
+import fitai.backend.adapters.`in`.http.workout.WorkoutHttpAdvice
+import fitai.backend.adapters.`in`.http.workout.WorkoutHttpException
+import fitai.backend.shared.domain.DomainError
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -13,6 +16,36 @@ import java.nio.charset.StandardCharsets
 
 @ExtendWith(OutputCaptureExtension::class)
 class HttpRequestLogFilterTest {
+    @Test
+    fun `logs workout domain error code alongside response status`(output: CapturedOutput) {
+        val request = MockHttpServletRequest("POST", "/api/v1/workouts/id/finish")
+        val response = MockHttpServletResponse()
+
+        HttpRequestLogFilter().doFilter(request, response, FilterChain { rawRequest, rawResponse ->
+            val result = WorkoutHttpAdvice().domainFailure(
+                WorkoutHttpException(DomainError("workout.completion.empty", "Empty workout cannot be finished")),
+                rawRequest as MockHttpServletRequest,
+            )
+            (rawResponse as HttpServletResponse).status = result.statusCode.value()
+        })
+
+        assertTrue(output.out.contains("-> 422"))
+        assertTrue(output.out.contains("errorCode=workout.completion.empty"))
+    }
+
+    @Test
+    fun `logs invalid workout request exception type`(output: CapturedOutput) {
+        val request = MockHttpServletRequest("POST", "/api/v1/workouts/id/finish")
+        val response = MockHttpServletResponse()
+
+        HttpRequestLogFilter().doFilter(request, response, FilterChain { rawRequest, rawResponse ->
+            val result = WorkoutHttpAdvice().invalidInput(IllegalArgumentException(), rawRequest as MockHttpServletRequest)
+            (rawResponse as HttpServletResponse).status = result.statusCode.value()
+        })
+
+        assertTrue(output.out.contains("errorCode=workout.request.invalid.IllegalArgumentException"))
+    }
+
     @Test
     fun `logs method URL and final status`(output: CapturedOutput) {
         val request = MockHttpServletRequest("GET", "/api/v1/exercises")

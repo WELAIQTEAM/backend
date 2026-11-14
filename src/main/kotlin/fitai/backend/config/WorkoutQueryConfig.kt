@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration
 @Configuration(proxyBeanMethods = false)
 class WorkoutQueryConfig {
     @Bean
-    fun listWorkoutsQuery(workouts: WorkoutReadRepository) = ListWorkoutsQueryHandler(workouts)
+    fun listWorkoutsQuery(workouts: WorkoutReadRepository, catalog: CatalogReadRepository) = ListWorkoutsQueryHandler(workouts, catalog)
 
     @Bean
     fun getWorkoutQuery(workouts: WorkoutReadRepository, catalog: CatalogReadRepository) = GetWorkoutQueryHandler(workouts, catalog)

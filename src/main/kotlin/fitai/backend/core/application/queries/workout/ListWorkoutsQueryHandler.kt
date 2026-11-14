@@ -1,12 +1,14 @@
 package fitai.backend.core.application.queries.workout
 
 import fitai.backend.core.ports.workout.WorkoutReadRepository
+import fitai.backend.core.ports.catalog.CatalogReadRepository
 import fitai.backend.shared.domain.DomainResult
 
 class ListWorkoutsQueryHandler(
-    private val workoutRepository: WorkoutReadRepository
+    private val workoutRepository: WorkoutReadRepository,
+    private val catalog: CatalogReadRepository,
 ) {
-    fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutSummary>> {
+    fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutDetail>> {
         if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished") })) {
             return DomainResult.failure("workout.status.invalid", "Invalid workout status")
         }
@@ -16,13 +18,20 @@ class ListWorkoutsQueryHandler(
         if (query.offset < 0) {
             return DomainResult.failure("workout.offset.invalid", "Offset must be non-negative")
         }
-        return DomainResult.success(workoutRepository.list(
+        val workouts = workoutRepository.list(
             query.userId,
             query.status,
             query.scheduledFrom,
             query.scheduledTo,
             query.limit,
             query.offset,
-        ))
+        )
+        val idsByWorkout = workouts.map { workout ->
+            (workout.plan.map { it.exerciseId } + workout.executions.mapNotNull { it.actualExerciseId }).distinct()
+        }
+        val exercises = catalog.exercisesByIds(idsByWorkout.flatten().distinct()).associateBy { it.id }
+        return DomainResult.success(workouts.mapIndexed { index, workout ->
+            workout.copy(exercises = idsByWorkout[index].mapNotNull { exercises[it] })
+        })
     }
 }

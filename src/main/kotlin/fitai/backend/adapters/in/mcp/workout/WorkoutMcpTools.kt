@@ -32,7 +32,7 @@ class WorkoutMcpTools(
         val userId = workoutUserId()
         val query = ListWorkoutsQuery(userId = userId, status = status?.let { listOf(it) }, limit = limit.coerceIn(1, 100))
         return listWorkouts.handle(query).fold(
-            onSuccess = { workouts -> workouts.map { it.toHttp() } },
+            onSuccess = { workouts -> workouts.map { it.toListHttp() } },
             onFailure = { throw IllegalArgumentException(it.message) },
         )
     }

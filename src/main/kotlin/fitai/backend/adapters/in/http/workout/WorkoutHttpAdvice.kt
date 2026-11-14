@@ -1,6 +1,8 @@
 package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.shared.domain.DomainError
+import fitai.backend.config.HttpRequestLogFilter
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -13,12 +15,14 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice(assignableTypes = [WorkoutController::class])
 class WorkoutHttpAdvice {
     @ExceptionHandler(WorkoutHttpException::class)
-    fun domainFailure(exception: WorkoutHttpException): ResponseEntity<WorkoutErrorResponse> =
-        ResponseEntity.status(status(exception.error)).body(WorkoutErrorResponse(
+    fun domainFailure(exception: WorkoutHttpException, request: HttpServletRequest): ResponseEntity<WorkoutErrorResponse> {
+        request.setAttribute(HttpRequestLogFilter.ERROR_CODE_ATTRIBUTE, exception.error.code)
+        return ResponseEntity.status(status(exception.error)).body(WorkoutErrorResponse(
             detail = exception.error.message,
             code = exception.error.code,
             workoutId = exception.error.metadata["workoutId"],
         ))
+    }
 
     @ExceptionHandler(
         IllegalArgumentException::class,
@@ -27,8 +31,10 @@ class WorkoutHttpAdvice {
         HttpMessageNotReadableException::class,
         MethodArgumentNotValidException::class,
     )
-    fun invalidInput(): ResponseEntity<WorkoutErrorResponse> =
-        ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(WorkoutErrorResponse("Invalid workout request"))
+    fun invalidInput(exception: Exception, request: HttpServletRequest): ResponseEntity<WorkoutErrorResponse> {
+        request.setAttribute(HttpRequestLogFilter.ERROR_CODE_ATTRIBUTE, "workout.request.invalid.${exception.javaClass.simpleName}")
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(WorkoutErrorResponse("Invalid workout request"))
+    }
 
     private fun status(error: DomainError): HttpStatus = when {
         error.code.endsWith(".not_found") || error.code in setOf("workout.superset.missing", "workout.superset.exercise_missing") -> HttpStatus.NOT_FOUND

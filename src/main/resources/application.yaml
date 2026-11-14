@@ -11,7 +11,7 @@ spring:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
   datasource:
-    url: ${FITAI_DB_URL:jdbc:postgresql://localhost:5432/fitai_backend}
+    url: ${FITAI_DB_URL:jdbc:postgresql://127.0.0.1:5432/fitai_backend}
     username: ${FITAI_DB_USER:fitness}
     password: ${FITAI_DB_PASSWORD:fitness_local}
   jpa:
@@ -20,9 +20,9 @@ spring:
 
 fitai:
   auth:
-    issuer: ${LOGTO_ISSUER:http://192.168.1.113:3001/oidc}
+    issuer: ${LOGTO_ISSUER:http://127.0.0.1:3001/oidc}
     audience: ${LOGTO_AUDIENCE:https://api.fitness.local}
-    mcp-audience: ${MCP_RESOURCE_URL:http://localhost:8000/mcp}
+    mcp-audience: ${MCP_RESOURCE_URL:http://127.0.0.1:8000/mcp}
 
 springdoc:
   paths-to-match: /api/**

@@ -4,26 +4,28 @@ Kotlin/Spring Boot API для FitAI. Требуется Java 21, PostgreSQL и L
 
 ## Локальный запуск
 
-PostgreSQL и Logto можно поднять через соседний Python-проект. Для этого сервиса нужна отдельная база `fitai_backend`:
+PostgreSQL и Logto запускаются через Compose в корне проекта. Для этого сервиса нужна отдельная база `fitai_backend`:
 
 ```bash
-docker compose -f ../backend/compose.yaml up -d postgres logto
-docker compose -f ../backend/compose.yaml exec -T postgres createdb -U fitness fitai_backend
+docker compose up -d postgres logto
+docker compose exec -T postgres createdb -U fitness fitai_backend
 ./gradlew bootRun
 ```
 
-`createdb` выполняется один раз. При запуске Flyway создаёт таблицу `users` в `fitai_backend`.
+`createdb` выполняется один раз. Compose использует существующий проект и тома `fitness`, поэтому ранее созданные данные сохраняются. При первом создании тома автоматически создаётся база Logto; Flyway создаёт таблицы приложения в `fitai_backend`.
+
+В Logto настройте API resource `http://127.0.0.1:8000` и MCP resource `http://127.0.0.1:8000/mcp`; audience должен совпадать с настройкой приложения. После смены issuer или адресов ресурсов обновите настройки клиентов Logto и получите новые токены.
 
 Настройки через переменные окружения:
 
 | Переменная | Значение по умолчанию |
 | --- | --- |
-| `FITAI_DB_URL` | `jdbc:postgresql://localhost:5432/fitai_backend` |
+| `FITAI_DB_URL` | `jdbc:postgresql://127.0.0.1:5432/fitai_backend` |
 | `FITAI_DB_USER` | `fitness` |
 | `FITAI_DB_PASSWORD` | `fitness_local` |
-| `LOGTO_ISSUER` | `http://localhost:3001/oidc` |
-| `LOGTO_AUDIENCE` | `https://api.fitness.local` |
-| `MCP_RESOURCE_URL` | `http://localhost:8000/mcp` |
+| `LOGTO_ISSUER` | `http://127.0.0.1:3001/oidc` |
+| `LOGTO_AUDIENCE` | `http://127.0.0.1:8000` |
+| `MCP_RESOURCE_URL` | `http://127.0.0.1:8000/mcp` |
 | `HTTP_PORT` | `8000` |
 
 Проверка: `./gradlew test`.
@@ -50,6 +52,10 @@ docker compose -f ../backend/compose.yaml exec -T postgres createdb -U fitness f
    Используйте адрес PostgreSQL, доступный контейнеру приложения, и существующую базу `fitai_backend`. В контейнере `localhost` указывает на сам контейнер, а не на сервер или отдельный контейнер базы. `LOGTO_ISSUER` должен совпадать с issuer токенов и быть доступным приложению для загрузки ключей; `LOGTO_AUDIENCE` и `MCP_RESOURCE_URL` должны совпадать с соответствующими audience токенов Logto. Пароль задавайте в Dokploy, не сохраняйте в репозитории.
 3. Настройте домен и проксирование на порт контейнера `8000`, затем запустите развёртывание. Если меняете `HTTP_PORT`, укажите тот же внутренний порт в настройках домена Dokploy.
 4. Проверьте `https://<api-domain>/actuator/health`. Значение `UP` означает, что приложение и проверяемые зависимости доступны.
+
+Базовые образы JDK и JRE зафиксированы по digest в `Dockerfile`; для обновления Java или базовой системы их нужно обновить вручную.
+
+Для сборки используется Docker BuildKit: дистрибутив Gradle и зависимости сохраняются в кеше сборщика между запусками `push.sh`. После очистки кеша Docker или смены сборщика они скачаются повторно.
 
 Для локальной проверки образа:
 

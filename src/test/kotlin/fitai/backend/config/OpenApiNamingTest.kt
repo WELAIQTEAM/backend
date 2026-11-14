@@ -3,6 +3,7 @@ package fitai.backend.config
 import fitai.backend.adapters.`in`.http.profile.ProfileController
 import fitai.backend.adapters.`in`.profile.UserProfileResponse
 import fitai.backend.adapters.`in`.http.workout.WorkoutResponse
+import fitai.backend.adapters.`in`.http.workout.WorkoutSummaryResponse
 import fitai.backend.adapters.`in`.http.workout.PlannedExerciseResponse
 import fitai.backend.adapters.`in`.http.workout.PlannedSetResponse
 import tools.jackson.databind.ObjectMapper
@@ -54,6 +55,16 @@ class OpenApiNamingTest {
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.required", not(hasItem("max_push_ups"))))
             .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.properties.max_push_ups.type", hasItem("null")))
     }
+    @Test
+    fun `workout list response contains exercises without plan or executions`() {
+        val response = WorkoutSummaryResponse(UUID.randomUUID(), "Training", null, null, null, null, "scheduled", emptyList())
+        for (json in listOf(mapper.readTree(mapper.writeValueAsString(response)), mapper.readTree(JsonHelper().toJson(response)))) {
+            assertTrue(json.has("exercises"))
+            assertFalse(json.has("plan"))
+            assertFalse(json.has("executions"))
+        }
+    }
+
     @Test
     fun `response JSON omits null properties including nested values`() {
         val profile = mapper.readTree(mapper.writeValueAsString(UserProfileResponse("user", "male", 80, null, 0, null)))

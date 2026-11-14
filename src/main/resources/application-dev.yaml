@@ -1,3 +1,5 @@
 fitai:
+  auth:
+    log-failures: true
   http:
     log-body: true
