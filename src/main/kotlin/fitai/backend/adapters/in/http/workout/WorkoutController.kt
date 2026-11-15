@@ -101,6 +101,14 @@ class WorkoutController(
         )
     }
 
+    override fun reorderExercises(jwt: Jwt, workoutId: UUID, body: ReorderWorkoutExercisesRequest): ResponseEntity<WorkoutResponse> {
+        val userId = userId(jwt)
+        return commands.reorderExercises(ReorderWorkoutExercisesCommand(userId, workoutId, body.plannedExerciseIds)).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
+    }
+
     override fun createSuperset(jwt: Jwt, workoutId: UUID, body: SupersetRequest): ResponseEntity<WorkoutResponse> {
         val user = userId(jwt)
         val command = CreateWorkoutSupersetCommand(user, workoutId, body.plannedExerciseIds)

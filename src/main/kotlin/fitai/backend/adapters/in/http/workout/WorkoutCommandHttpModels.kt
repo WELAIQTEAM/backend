@@ -38,6 +38,7 @@ data class PlannedExerciseRequest(
 }
 
 data class ReplaceWorkoutPlanRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<PlannedExerciseRequest>)
+data class ReorderWorkoutExercisesRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plannedExerciseIds: List<UUID>)
 data class SelectWorkoutExerciseRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedExerciseId: UUID? = null,

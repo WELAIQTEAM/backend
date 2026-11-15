@@ -69,6 +69,16 @@ interface WorkoutApi {
         @RequestBody body: ReplaceWorkoutPlanRequest,
     ): ResponseEntity<WorkoutResponse>
 
+    @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together and retain their order. Available before and during a workout.")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Workout with reordered exercises", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Workout is finished", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid order or split superset", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @PutMapping("/{workoutId}/exercise-order")
+    fun reorderExercises(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: ReorderWorkoutExercisesRequest): ResponseEntity<WorkoutResponse>
+
     @Operation(summary = "Create a planned superset before the workout starts")
     @PostMapping("/{workoutId}/supersets")
     fun createSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: SupersetRequest): ResponseEntity<WorkoutResponse>

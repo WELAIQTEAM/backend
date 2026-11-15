@@ -27,6 +27,7 @@ data class ReplaceWorkoutPlanCommand(
 )
 
 data class WorkoutByIdCommand(val userId: String, val workoutId: UUID)
+data class ReorderWorkoutExercisesCommand(val userId: String, val workoutId: UUID, val plannedExerciseIds: List<UUID>)
 
 data class SelectWorkoutExerciseCommand(
     val userId: String,

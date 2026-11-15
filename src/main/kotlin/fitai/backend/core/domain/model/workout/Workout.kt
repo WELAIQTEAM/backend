@@ -81,6 +81,14 @@ class Workout private constructor(
         }
     }
 
+    fun reorderExercises(ids: List<UUID>): DomainResult<Unit> {
+        if (finishedAt != null) return fail("exercise_order.finished", "Cannot reorder exercises in a finished workout")
+        return when (val result = plan.reorder(ids)) {
+            is DomainResult.Failure -> result
+            is Success -> { plan = result.value; Success(Unit) }
+        }
+    }
+
     fun createSuperset(exerciseIds: List<UUID>): DomainResult<UUID> {
         if (startedAt != null) {
             return fail("plan.frozen", "Plan is frozen after workout start")

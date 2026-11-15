@@ -40,7 +40,7 @@ class WorkoutHttpAdvice {
         error.code.endsWith(".not_found") || error.code in setOf("workout.superset.missing", "workout.superset.exercise_missing") -> HttpStatus.NOT_FOUND
         error.code.endsWith(".invalid") || error.code in setOf(
             "workout.superset.too_small", "workout.superset.set_count", "workout.superset.duplicate", "workout.superset.not_adjacent",
-            "workout.user_id.required", "workout.completion.empty", "workout.correction.no_performed_set",
+            "workout.user_id.required", "workout.completion.empty", "workout.correction.no_performed_set", "workout.exercise_order.superset",
             "workout.correction.incomplete_plan", "workout.set.wrong_plan", "workout.set.replacement_plan",
             "workout.time.before_start", "workout.target.negative_or_inverted", "workout.target.measurement_type",
             "workout.actual.negative", "workout.actual.measurement_type", "workout.actual.not_performed",

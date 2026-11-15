@@ -40,6 +40,9 @@ class WorkoutCommandHandler(
     fun createSuperset(command: CreateWorkoutSupersetCommand): DomainResult<UUID> =
         change(command.userId, command.workoutId) { it.createSuperset(command.plannedExerciseIds) }
 
+    fun reorderExercises(command: ReorderWorkoutExercisesCommand): DomainResult<Unit> =
+        change(command.userId, command.workoutId) { it.reorderExercises(command.plannedExerciseIds) }
+
     fun updateSuperset(command: UpdateWorkoutSupersetCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { it.updateSuperset(command.supersetId, command.plannedExerciseIds) }
 

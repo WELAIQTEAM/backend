@@ -42,4 +42,35 @@ class WorkoutSupersetTest {
         workout.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         assertTrue(workout.removeSuperset(id) is DomainResult.Failure)
     }
+
+    @Test fun `reordering preserves ids sets supersets and execution during workout`() {
+        val workout = workout(2, 2, 2)
+        val before = workout.plannedExercises.toList()
+        val ids = before.map { it.id }
+        val groupId = workout.createSuperset(ids.take(2)).getOrThrow()
+        workout.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        val executionId = workout.selectExercise(before[0].exerciseId, ids[0], null).getOrThrow()
+        workout.reorderExercises(listOf(ids[2], ids[0], ids[1])).getOrThrow()
+        assertEquals(listOf(ids[2], ids[0], ids[1]), workout.plannedExercises.map { it.id })
+        assertEquals(listOf(0, 1, 2), workout.plannedExercises.map { it.position })
+        before.forEach { original ->
+            val after = workout.plannedExercises.single { it.id == original.id }
+            assertEquals(original.sets.map { it.id }, after.sets.map { it.id })
+            assertEquals(original.exerciseId, after.exerciseId)
+        }
+        assertEquals(groupId, workout.workoutPlan.supersets.single().id)
+        assertEquals(listOf(1, 2), workout.workoutPlan.supersets.single().exercises.map { it.position })
+        assertEquals(executionId, workout.exerciseExecutions.single().id)
+        assertEquals(ids[0], workout.exerciseExecutions.single().plannedExerciseId)
+    }
+
+    @Test fun `invalid exercise orders and split supersets do not mutate plan`() {
+        val workout = workout(1, 1, 1)
+        val ids = workout.plannedExercises.map { it.id }
+        workout.createSuperset(ids.take(2)).getOrThrow()
+        for (invalid in listOf(ids.drop(1), listOf(ids[0], ids[0], ids[2]), listOf(ids[0], ids[1], UUID.randomUUID()), listOf(ids[0], ids[2], ids[1]), listOf(ids[1], ids[0], ids[2]))) {
+            assertTrue(workout.reorderExercises(invalid) is DomainResult.Failure)
+            assertEquals(ids, workout.plannedExercises.map { it.id })
+        }
+    }
 }

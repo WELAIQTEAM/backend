@@ -39,6 +39,33 @@ class WorkoutPlan internal constructor(
         return WorkoutPlan(exercises + exercise, supersets) to id
     }
 
+    internal fun reorder(ids: List<UUID>): DomainResult<WorkoutPlan> {
+        if (ids.size != exercises.size || ids.toSet().size != ids.size || ids.toSet() != exercises.map { it.id }.toSet()) {
+            return DomainResult.failure("workout.exercise_order.invalid", "Exercise order must contain every planned exercise exactly once")
+        }
+        val byId = exercises.associateBy { it.id }
+        val reordered = ids.mapIndexed { position, id ->
+            val source = byId.getValue(id)
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets)
+        }
+        val positions = ids.withIndex().associate { it.value to it.index }
+        for (group in supersets) {
+            val originalIds = group.exercises.sortedBy { it.position }.map { it.id }
+            val indexes = originalIds.map { positions.getValue(it) }
+            if (indexes.zipWithNext().any { (a, b) -> b != a + 1 }) {
+                return DomainResult.failure("workout.exercise_order.superset", "Superset exercises must remain together and in the same order")
+            }
+        }
+        val newById = reordered.associateBy { it.id }
+        val groups = supersets.map { group ->
+            when (val result = PlannedSuperset.create(group.id, group.exercises.map { newById.getValue(it.id) })) {
+                is DomainResult.Success -> result.value
+                is DomainResult.Failure -> return result
+            }
+        }
+        return DomainResult.Success(WorkoutPlan(reordered, groups))
+    }
+
     internal fun changeSuperset(id: UUID, exerciseIds: List<UUID>, creating: Boolean): DomainResult<WorkoutPlan> {
         if (creating && supersets.any { it.id == id } || !creating && supersets.none { it.id == id }) {
             return DomainResult.failure("workout.superset.missing", "Superset already exists or was not found")
