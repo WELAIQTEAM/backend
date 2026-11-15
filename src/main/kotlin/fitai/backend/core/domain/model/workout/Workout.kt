@@ -35,7 +35,10 @@ class Workout private constructor(
 
     private var plan = WorkoutPlan(emptyList())
     val workoutPlan: WorkoutPlan get() = plan
-    private var actual: PersistentList<ExerciseExecution> = persistentListOf()
+    private val execution = WorkoutExecution()
+    private var actual: PersistentList<ExerciseExecution>
+        get() = execution.exercises
+        set(value) { execution.replaceAll(value) }
 
     val plannedExercises: ImmutableList<PlannedExercise> get() = plan.exercises
     val exerciseExecutions: ImmutableList<ExerciseExecution> get() = actual
@@ -162,133 +165,36 @@ class Workout private constructor(
         val result = buildSet(execution, values, UUID.randomUUID(), null, measurementType)
         if (result is DomainResult.Failure) return result
         val set = (result as Success).value
-        val updated = execution.copy(
-            outcome = if (set.outcome == SetOutcome.PERFORMED) ExerciseOutcome.PERFORMED else execution.outcome,
-            sets = execution.sets + set,
-        )
+        val updated = execution.withRecordedSet(set)
         if (existing == null) actual = actual.adding(updated) else replaceExecution(updated)
         return Success(set.id)
     }
 
-    fun selectExercise(
-        actualExerciseId: UUID,
-        plannedExerciseId: UUID? = null,
-        notes: String? = null
-    ): DomainResult<UUID> {
-        if (status != WorkoutStatus.IN_PROGRESS) {
-            return notRunning()
-        }
-        if (plannedExerciseId != null) {
-            if (findPlan(plannedExerciseId) == null) {
-                return missing("planned_exercise")
-            }
-            if (actual.any { it.plannedExerciseId == plannedExerciseId }) {
-                return fail("planned_exercise.resolved", "Planned exercise already has a result")
-            }
-        }
-        val id = UUID.randomUUID()
-        actual = actual.adding(
-            ExerciseExecution(
-                id,
-                plannedExerciseId,
-                actualExerciseId,
-                ExerciseOutcome.PENDING,
-                nextExercisePosition(),
-                notes,
-                emptyList()
-            )
-        )
-        return Success(id)
+    fun selectExercise(actualExerciseId: UUID, plannedExerciseId: UUID? = null, notes: String? = null): DomainResult<UUID> {
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (plannedExerciseId != null && findPlan(plannedExerciseId) == null) return missing("planned_exercise")
+        return execution.selectExercise(actualExerciseId, plannedExerciseId, notes)
     }
 
     fun changeSelectedExercise(executionId: UUID, actualExerciseId: UUID, notes: String?): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) {
-            return notRunning()
-        }
-        val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        if (execution.outcome != ExerciseOutcome.PENDING) {
-            return fail(
-                "selection.not_pending",
-                "Only pending exercise can be changed"
-            )
-        }
-        if (execution.sets.isNotEmpty()) {
-            return fail("selection.has_sets", "Exercise already has set records")
-        }
-        replaceExecution(execution.copy(actualExerciseId = actualExerciseId, notes = notes))
-        return Success(Unit)
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        return execution.changeSelectedExercise(executionId, actualExerciseId, notes)
     }
 
     fun updateExecutionNotes(executionId: UUID, notes: String?): DomainResult<Unit> {
-        if (startedAt == null) {
-            return fail("not.started", "Workout has not started")
-        }
-        val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        replaceExecution(execution.copy(notes = notes))
-        return Success(Unit)
+        if (startedAt == null) return fail("not.started", "Workout has not started")
+        return execution.updateExecutionNotes(executionId, notes)
     }
 
     fun cancelExerciseSelection(executionId: UUID): DomainResult<Unit> {
-        if (status != WorkoutStatus.IN_PROGRESS) {
-            return notRunning()
-        }
-        val execution = findExecution(executionId) ?: return missing("exercise_execution")
-        if (execution.outcome != ExerciseOutcome.PENDING) {
-            return fail(
-                "selection.not_pending",
-                "Only pending exercise can be removed"
-            )
-        }
-        if (execution.sets.any { it.outcome == SetOutcome.PERFORMED }) {
-            return fail(
-                "selection.has_performed_sets",
-                "Exercise has performed sets"
-            )
-        }
-        actual = actual.filterNot { it.id == executionId }.toPersistentList()
-        return Success(Unit)
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        return execution.cancelExerciseSelection(executionId)
     }
 
     fun skipExercise(plannedExerciseId: UUID): DomainResult<UUID> {
-        if (status != WorkoutStatus.IN_PROGRESS) {
-            return notRunning()
-        }
-        if (findPlan(plannedExerciseId) == null) {
-            return missing("planned_exercise")
-        }
-        val execution = actual.firstOrNull { it.plannedExerciseId == plannedExerciseId }
-        if (execution == null) {
-            val id = UUID.randomUUID()
-            actual = actual.adding(
-                ExerciseExecution(
-                    id,
-                    plannedExerciseId,
-                    null,
-                    ExerciseOutcome.SKIPPED,
-                    null,
-                    null,
-                    emptyList()
-                )
-            )
-            return Success(id)
-        }
-        if (execution.outcome != ExerciseOutcome.PENDING) return fail(
-            "exercise.resolved",
-            "Exercise has already been resolved"
-        )
-        if (execution.sets.any { it.outcome == SetOutcome.PERFORMED }) return fail(
-            "exercise.has_performed_sets",
-            "Exercise has performed sets"
-        )
-        replaceExecution(
-            execution.copy(
-                actualExerciseId = null,
-                outcome = ExerciseOutcome.SKIPPED,
-                position = null,
-                sets = emptyList()
-            )
-        )
-        return Success(execution.id)
+        if (status != WorkoutStatus.IN_PROGRESS) return notRunning()
+        if (findPlan(plannedExerciseId) == null) return missing("planned_exercise")
+        return execution.skipExercise(plannedExerciseId)
     }
 
     fun recordSet(executionId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<UUID> {
@@ -304,12 +210,7 @@ class Workout private constructor(
             return result
         }
         val set = (result as Success).value
-        replaceExecution(
-            execution.copy(
-                outcome = if (set.outcome == SetOutcome.PERFORMED) ExerciseOutcome.PERFORMED else execution.outcome,
-                sets = execution.sets + set,
-            )
-        )
+        replaceExecution(execution.withRecordedSet(set))
         return Success(set.id)
     }
 
@@ -320,12 +221,8 @@ class Workout private constructor(
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
         val current = execution.sets.first { it.id == setId }
-        val othersPerformed = execution.sets.any { it.id != setId && it.outcome == SetOutcome.PERFORMED }
-        if (finishedAt != null && current.outcome == SetOutcome.PERFORMED &&
-            values.outcome == SetOutcome.SKIPPED && !othersPerformed
-        ) {
-            return fail("finished.last_set", "Finished exercise needs a performed set")
-        }
+        val validation = execution.validateSetCorrection(current, values, finishedAt != null)
+        if (validation is DomainResult.Failure) return validation
         val result = buildSet(
             execution,
             values.copy(plannedSetId = current.plannedSetId),
@@ -337,16 +234,7 @@ class Workout private constructor(
             return result
         }
         val updated = (result as Success).value
-        val newOutcome = when {
-            updated.outcome == SetOutcome.PERFORMED -> ExerciseOutcome.PERFORMED
-            !othersPerformed && finishedAt == null -> ExerciseOutcome.PENDING
-            else -> execution.outcome
-        }
-        replaceExecution(
-            execution.copy(
-                outcome = newOutcome,
-                sets = execution.sets.map { if (it.id == setId) updated else it })
-        )
+        replaceExecution(execution.withUpdatedSet(updated, finishedAt != null))
         return Success(Unit)
     }
 
@@ -356,34 +244,11 @@ class Workout private constructor(
         }
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
-        val remaining = execution.sets.filterNot { it.id == setId }
-        replaceExecution(
-            execution.copy(
-                outcome = if (remaining.any { it.outcome == SetOutcome.PERFORMED }) ExerciseOutcome.PERFORMED else ExerciseOutcome.PENDING,
-                sets = remaining,
-            )
-        )
+        replaceExecution(execution.withoutSet(setId))
         return Success(Unit)
     }
 
-    fun completionPreview(): CompletionPreview {
-        val pendingExercises = mutableListOf<UUID>()
-        val pendingSets = mutableListOf<PendingSet>()
-        for (planned in plan.exercises) {
-            val execution = actual.firstOrNull { it.plannedExerciseId == planned.id }
-            if (execution == null || execution.outcome == ExerciseOutcome.PENDING) {
-                pendingExercises += planned.id
-            } else if (execution.outcome == ExerciseOutcome.PERFORMED && execution.actualExerciseId == planned.exerciseId) {
-                val resolved = execution.sets.mapNotNull { it.plannedSetId }.toSet()
-                pendingSets += planned.sets.filterNot { it.id in resolved }.map { PendingSet(execution.id, it.id) }
-            }
-        }
-        return CompletionPreview(
-            pendingExercises,
-            pendingSets,
-            actual.filter { it.plannedExerciseId == null && it.outcome == ExerciseOutcome.PENDING }.map { it.id },
-        )
-    }
+    fun completionPreview(): CompletionPreview = WorkoutCompletion.preview(plan, actual)
 
     fun finishWithSkips(
         at: Instant,
@@ -395,52 +260,12 @@ class Workout private constructor(
             return notRunning()
         }
         val preview = completionPreview()
-        val setIds = preview.sets.map { it.plannedSetId }
-        if (preview.exercises.isNotEmpty() || setIds.isNotEmpty() || expectedExercises.isNotEmpty() || expectedSets.isNotEmpty()) {
-            if (!confirmSkips || expectedExercises.size != preview.exercises.size ||
-                expectedExercises.toSet() != preview.exercises.toSet() || expectedSets.size != setIds.size ||
-                expectedSets.toSet() != setIds.toSet()
-            ) {
-                return fail("completion.changed", "Remaining skips changed; refresh completion preview")
-            }
-        }
-        if (actual.none { execution -> execution.sets.any { it.outcome == SetOutcome.PERFORMED } }) {
-            return fail("completion.empty", "Empty workout cannot be finished")
-        }
+        val validation = WorkoutCompletion.validate(preview, actual, confirmSkips, expectedExercises, expectedSets)
+        if (validation is DomainResult.Failure) return validation
         val finished = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
         if (finished < startedAt) return fail("time.before_start", "Finish time must follow start time")
 
-        actual = actual.filterNot { it.id in preview.emptyAdded }.toPersistentList()
-        for (plannedId in preview.exercises) {
-            val existing = actual.firstOrNull { it.plannedExerciseId == plannedId }
-            if (existing == null) {
-                actual = actual.adding(
-                    ExerciseExecution(
-                        UUID.randomUUID(),
-                        plannedId,
-                        null,
-                        ExerciseOutcome.SKIPPED,
-                        null,
-                        null,
-                        emptyList()
-                    )
-                )
-            } else {
-                replaceExecution(
-                    existing.copy(
-                        actualExerciseId = null,
-                        outcome = ExerciseOutcome.SKIPPED,
-                        position = null,
-                        sets = emptyList()
-                    )
-                )
-            }
-        }
-        for (missingSet in preview.sets) {
-            val execution = findExecution(missingSet.exerciseExecutionId)!!
-            val skipped = SetExecution(UUID.randomUUID(), missingSet.plannedSetId, SetOutcome.SKIPPED, null, null, null)
-            replaceExecution(execution.copy(sets = execution.sets + skipped))
-        }
+        execution.applyCompletion(preview)
         finishedAt = finished
         return Success(Unit)
     }
@@ -555,12 +380,10 @@ class Workout private constructor(
     }
 
     private fun findPlan(id: UUID?): PlannedExercise? = plan.exercises.firstOrNull { it.id == id }
-    private fun findExecution(id: UUID): ExerciseExecution? = actual.firstOrNull { it.id == id }
-    private fun replaceExecution(updated: ExerciseExecution) {
-        actual = actual.replacingAt(actual.indexOfFirst { it.id == updated.id }, updated)
-    }
+    private fun findExecution(id: UUID): ExerciseExecution? = execution.find(id)
+    private fun replaceExecution(updated: ExerciseExecution) = execution.replace(updated)
 
-    private fun nextExercisePosition(): Int = (actual.mapNotNull { it.position }.maxOrNull() ?: -1) + 1
+    private fun nextExercisePosition(): Int = execution.nextPosition()
     private fun nextSetPosition(execution: ExerciseExecution): Int =
         (execution.sets.mapNotNull { it.position }.maxOrNull() ?: -1) + 1
 
