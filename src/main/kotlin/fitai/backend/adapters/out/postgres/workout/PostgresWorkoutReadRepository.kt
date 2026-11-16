@@ -70,7 +70,7 @@ class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutRead
             val execution = byPlan[planned.id]
             if (execution == null || execution.outcome == "pending") {
                 pendingExercises += planned.id
-            } else if (execution.outcome == "performed" && execution.actualExerciseId == planned.exerciseId) {
+            } else if (execution.outcome == "performed") {
                 val resolved = execution.sets.mapNotNull { it.plannedSetId }.toSet()
                 pendingSets += planned.sets.filterNot { it.id in resolved }
                     .map { PendingSetDetail(execution.id, it.id) }

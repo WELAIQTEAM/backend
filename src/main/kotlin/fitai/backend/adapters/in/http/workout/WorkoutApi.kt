@@ -69,7 +69,7 @@ interface WorkoutApi {
         @RequestBody body: ReplaceWorkoutPlanRequest,
     ): ResponseEntity<WorkoutResponse>
 
-    @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together and retain their order. Available before and during a workout.")
+    @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together, but can be reordered within the superset. Available before and during a workout.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workout with reordered exercises", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
         ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
@@ -99,7 +99,7 @@ interface WorkoutApi {
     @PostMapping("/{workoutId}/planned-exercises")
     fun addExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: AddWorkoutExerciseRequest): ResponseEntity<WorkoutIdResponse>
 
-    @Operation(summary = "Record a set for a planned exercise, creating its execution if needed")
+    @Operation(summary = "Record a planned or extra set, creating the execution if needed", description = "Use planned_set_id for a planned set or omit it for an extra set. A selected replacement exercise can use the original planned set IDs.")
     @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/sets")
     fun recordPlannedExerciseSet(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse>
 
@@ -143,13 +143,6 @@ interface WorkoutApi {
     fun skipExercise(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
         @PathVariable plannedExerciseId: UUID,
-    ): ResponseEntity<WorkoutIdResponse>
-
-    @Operation(summary = "Record a set")
-    @PostMapping("/{workoutId}/exercise-executions/{executionId}/sets")
-    fun recordSet(
-        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
-        @PathVariable executionId: UUID, @RequestBody body: SetExecutionRequest,
     ): ResponseEntity<WorkoutIdResponse>
 
     @Operation(summary = "Update a recorded set")

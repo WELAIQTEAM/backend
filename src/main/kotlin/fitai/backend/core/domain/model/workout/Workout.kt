@@ -344,9 +344,6 @@ class Workout private constructor(
             if (planned == null || planned.sets.none { it.id == values.plannedSetId }) {
                 return fail("set.wrong_plan", "Set does not belong to selected planned exercise")
             }
-            if (planned.exerciseId != execution.actualExerciseId) {
-                return fail("set.replacement_plan", "Replacement sets cannot reference original plan")
-            }
             if (actual.any { parent -> parent.sets.any { it.plannedSetId == values.plannedSetId && it.id != id } }) {
                 return fail("set.already_resolved", "Planned set already has a result")
             }

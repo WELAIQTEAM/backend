@@ -40,4 +40,35 @@ class WorkoutRecordPlannedSetTest {
         workout.recordPlannedExerciseSet(first, null, SetValues(SetOutcome.PERFORMED, reps = 10), MeasurementType.REPS).getOrThrow()
         assertEquals(first, workout.exerciseExecutions.single().plannedExerciseId)
     }
+
+    @Test
+    fun `planned and extra sets use selected replacement and reject unrelated ids`() {
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val original = UUID.randomUUID()
+        val replacement = UUID.randomUUID()
+        workout.replacePlan(List(2) {
+            PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)))
+        }).getOrThrow()
+        val planned = workout.plannedExercises[0]
+        val other = workout.plannedExercises[1]
+        workout.start(start).getOrThrow()
+        val executionId = workout.selectExercise(original, planned.id).getOrThrow()
+        workout.changeSelectedExercise(executionId, replacement, null).getOrThrow()
+
+        val duration = SetValues(SetOutcome.PERFORMED, planned.sets.single().id, durationSec = 30)
+        assertTrue(workout.recordPlannedExerciseSet(planned.id, UUID.randomUUID(), duration, MeasurementType.DURATION) is DomainResult.Failure)
+        assertTrue(workout.recordPlannedExerciseSet(planned.id, null, duration.copy(plannedSetId = other.sets.single().id), MeasurementType.DURATION) is DomainResult.Failure)
+        assertTrue(workout.recordPlannedExerciseSet(planned.id, null, duration.copy(durationSec = null, reps = 10), MeasurementType.DURATION) is DomainResult.Failure)
+        assertTrue(workout.exerciseExecutions.single().sets.isEmpty())
+
+        val id = workout.recordPlannedExerciseSet(planned.id, null, duration, MeasurementType.DURATION).getOrThrow()
+        assertTrue(workout.recordPlannedExerciseSet(planned.id, replacement, duration, MeasurementType.DURATION) is DomainResult.Failure)
+        val extraId = workout.recordPlannedExerciseSet(planned.id, replacement, duration.copy(plannedSetId = null), MeasurementType.DURATION).getOrThrow()
+        val execution = workout.exerciseExecutions.single()
+        assertEquals(replacement, execution.actualExerciseId)
+        assertEquals(planned.sets.single().id, execution.sets.single { it.id == id }.plannedSetId)
+        assertNull(execution.sets.single { it.id == extraId }.plannedSetId)
+        assertTrue(workout.changeSelectedExercise(executionId, original, null) is DomainResult.Failure)
+    }
 }

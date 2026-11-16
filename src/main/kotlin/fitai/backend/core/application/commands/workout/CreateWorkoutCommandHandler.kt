@@ -5,10 +5,18 @@ import fitai.backend.core.ports.profile.ProfileRepository
 import fitai.backend.core.ports.workout.WorkoutRepository
 import fitai.backend.shared.domain.DomainResult
 import fitai.backend.shared.domain.fold
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.util.UUID
+import java.time.LocalDate
+import java.util.*
+
+data class CreateWorkoutCommand(
+    val userId: String,
+    val title: String,
+    val scheduledDate: LocalDate? = null,
+    val startNow: Boolean = false,
+)
 
 @Service
 class CreateWorkoutCommandHandler(

@@ -12,6 +12,33 @@ import java.util.UUID
 
 class WorkoutCompletionBehaviorTest {
     @Test
+    fun `completion confirms and skips unresolved sets of replacement and unperformed exercises`() {
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val original = UUID.randomUUID()
+        val replacement = UUID.randomUUID()
+        workout.replacePlan(List(2) {
+            PlannedExerciseDraft(original, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(minReps = 10, maxReps = 10) })
+        }).getOrThrow()
+        val first = workout.plannedExercises[0]
+        val second = workout.plannedExercises[1]
+        workout.start(start).getOrThrow()
+        val setId = workout.recordPlannedExerciseSet(first.id, replacement,
+            SetValues(SetOutcome.PERFORMED, first.sets[0].id, reps = 10), MeasurementType.REPS).getOrThrow()
+        val preview = workout.completionPreview()
+        assertEquals(listOf(second.id), preview.exercises)
+        assertEquals(listOf(first.sets[1].id), preview.sets.map { it.plannedSetId })
+        assertTrue(workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()) is DomainResult.Failure)
+        assertEquals(WorkoutStatus.IN_PROGRESS, workout.status)
+        workout.finishWithSkips(start.plusSeconds(60), true, preview.exercises, preview.sets.map { it.plannedSetId }).getOrThrow()
+        val performed = workout.exerciseExecutions.single { it.plannedExerciseId == first.id }
+        assertEquals(replacement, performed.actualExerciseId)
+        assertEquals(SetOutcome.PERFORMED, performed.sets.single { it.id == setId }.outcome)
+        assertEquals(SetOutcome.SKIPPED, performed.sets.single { it.plannedSetId == first.sets[1].id }.outcome)
+        assertEquals(ExerciseOutcome.SKIPPED, workout.exerciseExecutions.single { it.plannedExerciseId == second.id }.outcome)
+    }
+
+    @Test
     fun `completion rejects stale skips without mutation then records confirmed skips`() {
         val exerciseId = UUID.randomUUID()
         val start = Instant.parse("2025-01-01T10:00:00Z")

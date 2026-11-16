@@ -97,21 +97,6 @@ interface WorkoutMcpApi {
         @McpToolParam(description = "UUID of the planned exercise to skip") plannedExerciseId: String,
     ): ExecutionIdMcpResult
 
-    @McpTool(name = "record_workout_set", description = "Record a performed or skipped set. For performed sets: reps requires reps and optionally weight; reps_weight requires both. duration requires duration and optionally distance; distance_duration requires both.")
-    fun recordWorkoutSet(
-        @McpToolParam(description = "UUID of the workout") workoutId: String,
-        @McpToolParam(description = "UUID of the workout exercise execution") exerciseExecutionId: String,
-        @McpToolParam(description = "Set outcome: performed or skipped") outcome: String,
-        @McpToolParam(description = "UUID of the planned set; omit for an extra set", required = false) plannedSetId: String?,
-        @McpToolParam(description = "Set kind: working or warmup") setKind: String,
-        @McpToolParam(description = "Number of repetitions, when applicable", required = false) reps: Int?,
-        @McpToolParam(description = "Weight in kilograms, when applicable", required = false) weightKg: java.math.BigDecimal?,
-        @McpToolParam(description = "Duration in seconds, when applicable", required = false) durationSec: Int?,
-        @McpToolParam(description = "Distance in meters, when applicable", required = false) distanceM: java.math.BigDecimal?,
-        @McpToolParam(description = "Set start time as Unix epoch milliseconds UTC", required = false) startedAtMs: Long?,
-        @McpToolParam(description = "Set finish time as Unix epoch milliseconds UTC", required = false) finishedAtMs: Long?
-    ): SetIdMcpResult
-
     @McpTool(name = "correct_workout_set", description = "Correct a recorded set while preserving its plan link. For performed sets: reps requires reps and optionally weight; reps_weight requires both. duration requires duration and optionally distance; distance_duration requires both.")
     fun correctWorkoutSet(
         @McpToolParam(description = "UUID of the workout") workoutId: String,

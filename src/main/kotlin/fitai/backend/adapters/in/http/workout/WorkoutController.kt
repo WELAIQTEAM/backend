@@ -239,19 +239,6 @@ class WorkoutController(
         )
     }
 
-    override fun recordSet(
-        jwt: Jwt, workoutId: UUID, executionId: UUID, body: SetExecutionRequest,
-    ): ResponseEntity<WorkoutIdResponse> {
-        val command = RecordWorkoutSetCommand(
-            userId(jwt), workoutId, executionId, body.toValues(),
-        )
-
-        return commands.recordSet(command).fold(
-            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
-            onFailure = { throw WorkoutHttpException(it) },
-        )
-    }
-
     override fun updateSet(
         jwt: Jwt,
         workoutId: UUID,

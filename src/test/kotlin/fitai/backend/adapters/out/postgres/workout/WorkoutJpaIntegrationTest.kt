@@ -59,7 +59,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercise_categories(id, name) values (919098, 'Reorder HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Test', 'reps')", exerciseId)
         val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
-        workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10))) }).getOrThrow()
+        workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
         val ids = workout.plannedExercises.map { it.id }
         val setIds = workout.plannedExercises.associate { it.id to it.sets.single().id }
         val groupId = workout.createSuperset(ids.take(2)).getOrThrow()
@@ -72,19 +72,21 @@ class WorkoutJpaIntegrationTest {
         mvc.perform(put(path).with(jwt().jwt { it.subject(userId) }).contentType(MediaType.APPLICATION_JSON).content(invalid))
             .andExpect(status().isUnprocessableEntity)
             .andExpect(jsonPath("$.code").value("workout.exercise_order.superset"))
-        val valid = """{"planned_exercise_ids":["${ids[2]}","${ids[0]}","${ids[1]}"]}"""
+        val valid = """{"planned_exercise_ids":["${ids[2]}","${ids[1]}","${ids[0]}"]}"""
         mvc.perform(put(path).with(jwt().jwt { it.subject(userId) }).contentType(MediaType.APPLICATION_JSON).content(valid))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.plan[0].id").value(ids[2].toString()))
+            .andExpect(jsonPath("$.plan[1].id").value(ids[1].toString()))
             .andExpect(jsonPath("$.plan[1].superset_id").value(groupId.toString()))
         em.flush()
         jdbc.execute("SET CONSTRAINTS uq_planned_exercise_position IMMEDIATE")
         em.clear()
         val loaded = workouts.findForUpdate(userId, workout.id)!!
-        assertEquals(listOf(ids[2], ids[0], ids[1]), loaded.plannedExercises.map { it.id })
+        assertEquals(listOf(ids[2], ids[1], ids[0]), loaded.plannedExercises.map { it.id })
         assertEquals(setIds, loaded.plannedExercises.associate { it.id to it.sets.single().id })
         assertEquals(executionId, loaded.exerciseExecutions.single().id)
         assertEquals(groupId, loaded.workoutPlan.supersets.single().id)
+        assertEquals(listOf(ids[1], ids[0]), loaded.workoutPlan.supersets.single().exercises.map { it.id })
     }
 
     @Test

@@ -12,7 +12,7 @@ internal object WorkoutCompletion {
             val execution = actual.firstOrNull { it.plannedExerciseId == planned.id }
             if (execution == null || execution.outcome == ExerciseOutcome.PENDING) {
                 pendingExercises += planned.id
-            } else if (execution.outcome == ExerciseOutcome.PERFORMED && execution.actualExerciseId == planned.exerciseId) {
+            } else if (execution.outcome == ExerciseOutcome.PERFORMED) {
                 val resolved = execution.sets.mapNotNull { it.plannedSetId }.toSet()
                 pendingSets += planned.sets.filterNot { it.id in resolved }.map { PendingSet(execution.id, it.id) }
             }

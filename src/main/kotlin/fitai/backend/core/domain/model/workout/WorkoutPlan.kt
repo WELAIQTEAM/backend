@@ -50,15 +50,15 @@ class WorkoutPlan internal constructor(
         }
         val positions = ids.withIndex().associate { it.value to it.index }
         for (group in supersets) {
-            val originalIds = group.exercises.sortedBy { it.position }.map { it.id }
-            val indexes = originalIds.map { positions.getValue(it) }
+            val indexes = group.exercises.map { positions.getValue(it.id) }.sorted()
             if (indexes.zipWithNext().any { (a, b) -> b != a + 1 }) {
-                return DomainResult.failure("workout.exercise_order.superset", "Superset exercises must remain together and in the same order")
+                return DomainResult.failure("workout.exercise_order.superset", "Superset exercises must remain together")
             }
         }
         val newById = reordered.associateBy { it.id }
         val groups = supersets.map { group ->
-            when (val result = PlannedSuperset.create(group.id, group.exercises.map { newById.getValue(it.id) })) {
+            val members = group.exercises.map { newById.getValue(it.id) }.sortedBy { it.position }
+            when (val result = PlannedSuperset.create(group.id, members)) {
                 is DomainResult.Success -> result.value
                 is DomainResult.Failure -> return result
             }
