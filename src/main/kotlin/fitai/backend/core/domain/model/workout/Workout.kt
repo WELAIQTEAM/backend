@@ -260,7 +260,7 @@ class Workout private constructor(
             return notRunning()
         }
         val preview = completionPreview()
-        val validation = WorkoutCompletion.validate(preview, actual, confirmSkips, expectedExercises, expectedSets)
+        val validation = WorkoutCompletion.validate(preview, confirmSkips, expectedExercises, expectedSets)
         if (validation is DomainResult.Failure) return validation
         val finished = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
         if (finished < startedAt) return fail("time.before_start", "Finish time must follow start time")

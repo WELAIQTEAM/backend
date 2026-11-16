@@ -12,6 +12,48 @@ import java.util.UUID
 
 class WorkoutCompletionBehaviorTest {
     @Test
+    fun `finish with no performed sets requires confirmation and skips planned exercises`() {
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val exerciseId = UUID.randomUUID()
+        workout.replacePlan(List(2) {
+            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)))
+        }).getOrThrow()
+        workout.start(start).getOrThrow()
+        val ids = workout.plannedExercises.map { it.id }
+        workout.selectExercise(exerciseId, ids.first()).getOrThrow()
+        val preview = workout.completionPreview()
+        assertEquals(ids, preview.exercises)
+        assertTrue(workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()) is DomainResult.Failure)
+        assertEquals(WorkoutStatus.IN_PROGRESS, workout.status)
+        workout.finishWithSkips(start.plusSeconds(60), true, preview.exercises, emptyList()).getOrThrow()
+        assertEquals(WorkoutStatus.FINISHED, workout.status)
+        assertEquals(ids.toSet(), workout.exerciseExecutions.mapNotNull { it.plannedExerciseId }.toSet())
+        assertTrue(workout.exerciseExecutions.all { it.outcome == ExerciseOutcome.SKIPPED && it.sets.isEmpty() })
+    }
+
+    @Test
+    fun `finish empty unplanned workout without confirmation`() {
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.startUnplanned("user", "Workout", start).getOrThrow()
+        workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
+        assertEquals(WorkoutStatus.FINISHED, workout.status)
+        assertTrue(workout.exerciseExecutions.isEmpty())
+    }
+
+    @Test
+    fun `finish when all planned exercises were already skipped`() {
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workout.replacePlan(listOf(PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS))).getOrThrow()
+        workout.start(start).getOrThrow()
+        workout.skipExercise(workout.plannedExercises.single().id).getOrThrow()
+        workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
+        assertEquals(WorkoutStatus.FINISHED, workout.status)
+        assertEquals(ExerciseOutcome.SKIPPED, workout.exerciseExecutions.single().outcome)
+    }
+
+    @Test
     fun `completion confirms and skips unresolved sets of replacement and unperformed exercises`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
         val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()

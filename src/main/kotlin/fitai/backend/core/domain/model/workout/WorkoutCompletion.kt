@@ -26,7 +26,6 @@ internal object WorkoutCompletion {
 
     fun validate(
         preview: CompletionPreview,
-        actual: List<ExerciseExecution>,
         confirmSkips: Boolean,
         expectedExercises: List<UUID>,
         expectedSets: List<UUID>
@@ -42,9 +41,6 @@ internal object WorkoutCompletion {
                     "Remaining skips changed; refresh completion preview"
                 )
             }
-        }
-        if (actual.none { execution -> execution.sets.any { it.outcome == SetOutcome.PERFORMED } }) {
-            return DomainResult.failure("workout.completion.empty", "Empty workout cannot be finished")
         }
         return DomainResult.Success(Unit)
     }
