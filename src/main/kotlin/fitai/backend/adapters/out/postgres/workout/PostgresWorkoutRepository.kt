@@ -10,25 +10,18 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Repository
-class PostgresWorkoutRepository(private val em: EntityManager) : WorkoutRepository {
+class PostgresWorkoutRepository(
+    private val em: EntityManager,
+    private val workoutJpaRepository: WorkoutJpaRepository,
+) : WorkoutRepository {
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun findInProgress(userId: String): Workout? = em.createQuery(
-        "select w from WorkoutJpaEntity w where w.userId = :userId and w.startedAt is not null and w.finishedAt is null order by w.startedAt",
-        WorkoutJpaEntity::class.java,
-    ).setParameter("userId", userId)
-        .setLockMode(LockModeType.PESSIMISTIC_READ)
-        .setMaxResults(1)
-        .resultList.firstOrNull()?.toDomain()
+    override fun findInProgress(userId: String): Workout? =
+        workoutJpaRepository.findFirstByUserIdAndStartedAtIsNotNullAndFinishedAtIsNullOrderByStartedAt(userId)?.toDomain()
 
     /** The application transaction keeps the lock through the domain operation and save. */
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun findForUpdate(userId: String, workoutId: UUID): Workout? = em.createQuery(
-        "select w from WorkoutJpaEntity w where w.id = :id and w.userId = :userId",
-        WorkoutJpaEntity::class.java,
-    ).setParameter("id", workoutId)
-        .setParameter("userId", userId)
-        .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-        .resultList.firstOrNull()?.toDomain()
+    override fun findForUpdate(userId: String, workoutId: UUID): Workout? =
+        workoutJpaRepository.findWithLockByIdAndUserId(workoutId, userId)?.toDomain()
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun save(workout: Workout) {

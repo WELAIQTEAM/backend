@@ -4,7 +4,7 @@ import fitai.backend.core.domain.model.workout.PlannedSetDraft
 import fitai.backend.core.domain.model.workout.SetValues
 import java.time.Instant
 import java.time.LocalDate
-import java.util.UUID
+import java.util.*
 
 data class UpdateWorkoutMetadataCommand(
     val userId: String,

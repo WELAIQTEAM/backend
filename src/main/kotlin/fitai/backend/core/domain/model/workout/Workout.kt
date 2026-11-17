@@ -92,6 +92,48 @@ class Workout private constructor(
         }
     }
 
+    fun removePlannedExercise(id: UUID): DomainResult<Unit> {
+        if (findPlan(id) == null) return missing("planned_exercise")
+        val linked = actual.filter { it.plannedExerciseId == id }
+        if (linked.any { execution -> execution.sets.any { it.outcome == SetOutcome.PERFORMED } }) {
+            return fail("planned_exercise.has_performed_sets", "Exercise has performed sets")
+        }
+        return when (val result = plan.removeExercise(id)) {
+            is DomainResult.Failure -> result
+            is Success -> {
+                plan = result.value
+                actual = actual.filterNot { it.plannedExerciseId == id }.toPersistentList()
+                Success(Unit)
+            }
+        }
+    }
+
+    fun replacePlannedExercise(id: UUID, exerciseId: UUID, measurementType: MeasurementType): DomainResult<Unit> {
+        if (finishedAt != null) return fail("planned_exercise.finished", "Cannot replace an exercise in a finished workout")
+        val planned = findPlan(id) ?: return missing("planned_exercise")
+        val linked = actual.firstOrNull { it.plannedExerciseId == id }
+        if (linked != null && linked.sets.isNotEmpty()) {
+            return fail("planned_exercise.has_sets", "Exercise has set records")
+        }
+        val incompatible = planned.sets.any { set ->
+            val targets = set.targets
+            PlannedSetTargets.create(
+                PlannedSetDraft(set.kind, targets.minReps, targets.maxReps, targets.weightKg, targets.durationSec, targets.distanceM),
+                measurementType,
+            ) is DomainResult.Failure
+        }
+        if (incompatible) return fail("target.measurement_type", "Planned set targets do not match replacement exercise measurement type")
+        plan = plan.replaceExercise(id, exerciseId)
+        if (linked != null) {
+            if (linked.outcome == ExerciseOutcome.SKIPPED) {
+                actual = actual.filterNot { it.id == linked.id }.toPersistentList()
+            } else {
+                replaceExecution(linked.copy(actualExerciseId = exerciseId))
+            }
+        }
+        return Success(Unit)
+    }
+
     fun createSuperset(exerciseIds: List<UUID>): DomainResult<UUID> {
         if (startedAt != null) {
             return fail("plan.frozen", "Plan is frozen after workout start")

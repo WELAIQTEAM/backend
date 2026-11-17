@@ -17,6 +17,7 @@ import java.time.Instant
 class WorkoutMcpTools(
     private val commands: WorkoutCommandHandler,
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
+    private val replacePlannedExerciseHandler: ReplacePlannedExerciseHandler,
     private val listWorkouts: ListWorkoutsQueryHandler,
     private val getWorkout: GetWorkoutQueryHandler,
     private val getCompletionPreview: GetCompletionPreviewQueryHandler,
@@ -136,6 +137,19 @@ class WorkoutMcpTools(
         commands.addExercise(AddWorkoutExerciseCommand(workoutUserId(), parseMcpUuid(workoutId, "workout_id"), parseMcpUuid(exerciseId, "exercise_id"), notes)).fold(
             onSuccess = { WorkoutIdResponse(it) }, onFailure = { throw IllegalArgumentException(it.message) },
         )
+
+    @McpTool(name = "replace_planned_workout_exercise", description = "Replace a planned exercise before completion if it has no recorded sets and its planned targets match the replacement.")
+    override fun replacePlannedWorkoutExercise(
+        @McpToolParam(description = "Workout UUID") workoutId: String,
+        @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String,
+        @McpToolParam(description = "Replacement catalog exercise UUID") exerciseId: String,
+    ): WorkoutResponse {
+        val id = parseMcpUuid(workoutId, "workout_id")
+        val command = ReplacePlannedExerciseCommand(workoutUserId(), id, parseMcpUuid(plannedExerciseId, "planned_exercise_id"), parseMcpUuid(exerciseId, "exercise_id"))
+        return replacePlannedExerciseHandler.replacePlannedExercise(command).fold(
+            onSuccess = { workoutResponse(id) }, onFailure = { throw IllegalArgumentException(it.message) },
+        )
+    }
 
     @McpTool(name = "record_planned_workout_set", description = "Record a set by planned exercise ID; the execution is created automatically if needed.")
     override fun recordPlannedWorkoutSet(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Optional replacement catalog exercise UUID", required = false) actualExerciseId: String?, @McpToolParam(description = "Set outcome and actual values, with optional plannedSetId") set: SetExecutionRequest): SetIdMcpResult =

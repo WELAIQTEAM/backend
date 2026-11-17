@@ -39,6 +39,42 @@ class WorkoutPlan internal constructor(
         return WorkoutPlan(exercises + exercise, supersets) to id
     }
 
+    internal fun replaceExercise(id: UUID, exerciseId: UUID): WorkoutPlan {
+        val updated = exercises.map { source ->
+            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets)
+            else source
+        }
+        val byId = updated.associateBy { it.id }
+        val groups = supersets.map { group ->
+            when (val result = PlannedSuperset.create(group.id, group.exercises.map { byId.getValue(it.id) })) {
+                is DomainResult.Success -> result.value
+                is DomainResult.Failure -> error("Invalid existing superset: ${result.error.message}")
+            }
+        }
+        return WorkoutPlan(updated, groups)
+    }
+
+    internal fun removeExercise(id: UUID): DomainResult<WorkoutPlan> {
+        if (exercises.none { it.id == id }) {
+            return DomainResult.failure("workout.planned_exercise.not_found", "Planned exercise was not found")
+        }
+        val remaining = exercises.filterNot { it.id == id }.mapIndexed { position, source ->
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets)
+        }
+        val byId = remaining.associateBy { it.id }
+        val groups = mutableListOf<PlannedSuperset>()
+        for (group in supersets) {
+            val members = group.exercises.mapNotNull { byId[it.id] }
+            if (members.size >= 2) {
+                when (val result = PlannedSuperset.create(group.id, members)) {
+                    is DomainResult.Success -> groups += result.value
+                    is DomainResult.Failure -> return result
+                }
+            }
+        }
+        return DomainResult.Success(WorkoutPlan(remaining, groups))
+    }
+
     internal fun reorder(ids: List<UUID>): DomainResult<WorkoutPlan> {
         if (ids.size != exercises.size || ids.toSet().size != ids.size || ids.toSet() != exercises.map { it.id }.toSet()) {
             return DomainResult.failure("workout.exercise_order.invalid", "Exercise order must contain every planned exercise exactly once")

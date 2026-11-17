@@ -16,6 +16,8 @@ class WorkoutController(
     private val getWorkout: GetWorkoutQueryHandler,
     private val getCompletionPreview: GetCompletionPreviewQueryHandler,
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
+    private val removePlannedExerciseHandler: RemovePlannedExerciseHandler,
+    private val replacePlannedExerciseHandler: ReplacePlannedExerciseHandler,
 ) : WorkoutApi {
     override fun list(
         jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
@@ -101,12 +103,36 @@ class WorkoutController(
         )
     }
 
-    override fun reorderExercises(jwt: Jwt, workoutId: UUID, body: ReorderWorkoutExercisesRequest): ResponseEntity<WorkoutResponse> {
+    override fun removePlannedExercise(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID): ResponseEntity<Void> =
+        removePlannedExerciseHandler
+            .removePlannedExercise(
+                RemovePlannedExerciseCommand(userId(jwt), workoutId, plannedExerciseId)
+            ).fold(
+                onSuccess = { ResponseEntity.noContent().build() },
+                onFailure = { throw WorkoutHttpException(it) },
+            )
+
+    override fun replacePlannedExercise(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: ReplacePlannedExerciseRequest): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
-        return commands.reorderExercises(ReorderWorkoutExercisesCommand(userId, workoutId, body.plannedExerciseIds)).fold(
+        return replacePlannedExerciseHandler.replacePlannedExercise(
+            ReplacePlannedExerciseCommand(userId, workoutId, plannedExerciseId, body.exerciseId),
+        ).fold(
             onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
             onFailure = { throw WorkoutHttpException(it) },
         )
+    }
+
+    override fun reorderExercises(
+        jwt: Jwt,
+        workoutId: UUID,
+        body: ReorderWorkoutExercisesRequest
+    ): ResponseEntity<WorkoutResponse> {
+        val userId = userId(jwt)
+        return commands.reorderExercises(ReorderWorkoutExercisesCommand(userId, workoutId, body.plannedExerciseIds))
+            .fold(
+                onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+                onFailure = { throw WorkoutHttpException(it) },
+            )
     }
 
     override fun createSuperset(jwt: Jwt, workoutId: UUID, body: SupersetRequest): ResponseEntity<WorkoutResponse> {
@@ -156,14 +182,31 @@ class WorkoutController(
         )
     }
 
-    override fun addExercise(jwt: Jwt, workoutId: UUID, body: AddWorkoutExerciseRequest): ResponseEntity<WorkoutIdResponse> =
+    override fun addExercise(
+        jwt: Jwt,
+        workoutId: UUID,
+        body: AddWorkoutExerciseRequest
+    ): ResponseEntity<WorkoutIdResponse> =
         commands.addExercise(AddWorkoutExerciseCommand(userId(jwt), workoutId, body.exerciseId, body.notes)).fold(
             onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
             onFailure = { throw WorkoutHttpException(it) },
         )
 
-    override fun recordPlannedExerciseSet(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse> =
-        commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(userId(jwt), workoutId, plannedExerciseId, body.actualExerciseId, body.set.toValues())).fold(
+    override fun recordPlannedExerciseSet(
+        jwt: Jwt,
+        workoutId: UUID,
+        plannedExerciseId: UUID,
+        body: RecordPlannedExerciseSetRequest
+    ): ResponseEntity<WorkoutIdResponse> =
+        commands.recordPlannedExerciseSet(
+            RecordPlannedExerciseSetCommand(
+                userId(jwt),
+                workoutId,
+                plannedExerciseId,
+                body.actualExerciseId,
+                body.set.toValues()
+            )
+        ).fold(
             onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
             onFailure = { throw WorkoutHttpException(it) },
         )

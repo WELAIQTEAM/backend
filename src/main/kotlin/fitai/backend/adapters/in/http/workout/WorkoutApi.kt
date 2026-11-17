@@ -99,6 +99,25 @@ interface WorkoutApi {
     @PostMapping("/{workoutId}/planned-exercises")
     fun addExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: AddWorkoutExerciseRequest): ResponseEntity<WorkoutIdResponse>
 
+    @Operation(summary = "Remove a planned exercise", description = "Available in any workout status if the exercise has no performed sets. Associated selections and skipped results are removed; a superset with fewer than two exercises is dissolved.")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "204", description = "Exercise removed"),
+        ApiResponse(responseCode = "404", description = "Workout or planned exercise not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Exercise has performed sets", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @DeleteMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
+    fun removePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID): ResponseEntity<Void>
+
+    @Operation(summary = "Replace a planned exercise", description = "Available before or during a workout when the exercise has no recorded sets. Existing planned targets must match the replacement exercise's measurement type.")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Updated workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout or exercise not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Workout is finished or exercise has recorded sets", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Planned targets do not match the replacement", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+    ])
+    @PutMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
+    fun replacePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: ReplacePlannedExerciseRequest): ResponseEntity<WorkoutResponse>
+
     @Operation(summary = "Record a planned or extra set, creating the execution if needed", description = "Use planned_set_id for a planned set or omit it for an extra set. A selected replacement exercise can use the original planned set IDs.")
     @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/sets")
     fun recordPlannedExerciseSet(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse>

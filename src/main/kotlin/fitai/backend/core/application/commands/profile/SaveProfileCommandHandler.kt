@@ -7,6 +7,15 @@ import fitai.backend.shared.domain.fold
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
+data class SaveProfileCommand(
+    val userId: String,
+    val gender: String,
+    val weightKg: Int,
+    val maxPushUps: Int?,
+    val benchPressKg: Int?,
+    val squatKg: Int?,
+)
+
 @Service
 class SaveProfileCommandHandler(
     private val profileRepository: ProfileRepository

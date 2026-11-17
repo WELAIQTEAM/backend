@@ -52,6 +52,72 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `replace exercise through HTTP preserves plan and rejects incompatible targets and logged sets`() {
+        val userId = "replace-exercise-${UUID.randomUUID()}"
+        val original = UUID.randomUUID()
+        val replacement = UUID.randomUUID()
+        val incompatible = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919094, 'Replace exercise HTTP')")
+        for (id in listOf(original, replacement)) {
+            jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919094, 'Test', 'reps')", id)
+        }
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919094, 'Timed', 'duration')", incompatible)
+        val workout = Workout.schedule(userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workout.replacePlan(listOf(PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))))).getOrThrow()
+        val planned = workout.plannedExercises.single()
+        workouts.save(workout)
+        em.flush()
+        em.clear()
+        val path = "/api/v1/workouts/${workout.id}/planned-exercises/${planned.id}"
+        fun replace(id: UUID) = mvc.perform(put(path).with(jwt().jwt { it.subject(userId) }).contentType(MediaType.APPLICATION_JSON).content("""{"exercise_id":"$id"}"""))
+        replace(incompatible).andExpect(status().isUnprocessableEntity).andExpect(jsonPath("$.code").value("workout.target.measurement_type"))
+        replace(replacement).andExpect(status().isOk)
+        em.flush()
+        em.clear()
+        val loaded = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(replacement, loaded.plannedExercises.single().exerciseId)
+        assertEquals(planned.sets.single().id, loaded.plannedExercises.single().sets.single().id)
+        loaded.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        loaded.recordPlannedExerciseSet(planned.id, null, SetValues(SetOutcome.PERFORMED, planned.sets.single().id, reps = 10), MeasurementType.REPS).getOrThrow()
+        workouts.save(loaded)
+        em.flush()
+        em.clear()
+        replace(original).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("workout.planned_exercise.has_sets"))
+    }
+
+    @Test
+    fun `delete planned exercise through HTTP persists removal and rejects performed sets`() {
+        val userId = "remove-exercise-${UUID.randomUUID()}"
+        val exerciseId = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
+        jdbc.update("insert into exercise_categories(id, name) values (919095, 'Remove exercise HTTP')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919095, 'Test', 'reps')", exerciseId)
+        val workout = Workout.schedule(userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
+        val ids = workout.plannedExercises.map { it.id }
+        workout.createSuperset(ids.take(2)).getOrThrow()
+        workout.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        workout.selectExercise(exerciseId, ids[0]).getOrThrow()
+        workout.recordPlannedExerciseSet(ids[2], null, SetValues(SetOutcome.PERFORMED, reps = 10), MeasurementType.REPS).getOrThrow()
+        workouts.save(workout)
+        em.flush()
+        em.clear()
+        val base = "/api/v1/workouts/${workout.id}/planned-exercises"
+        mvc.perform(delete("$base/${ids[2]}").with(jwt().jwt { it.subject(userId) }))
+            .andExpect(status().isConflict).andExpect(jsonPath("$.code").value("workout.planned_exercise.has_performed_sets"))
+        mvc.perform(delete("$base/${ids[0]}").with(jwt().jwt { it.subject(userId) })).andExpect(status().isNoContent)
+        em.flush()
+        em.clear()
+        val loaded = workouts.findForUpdate(userId, workout.id)!!
+        assertEquals(ids.drop(1), loaded.plannedExercises.map { it.id })
+        assertEquals(listOf(0, 1), loaded.plannedExercises.map { it.position })
+        assertEquals(0, loaded.workoutPlan.supersets.size)
+        assertEquals(ids[2], loaded.exerciseExecutions.single().plannedExerciseId)
+        mvc.perform(delete("$base/${ids[0]}").with(jwt().jwt { it.subject(userId) })).andExpect(status().isNotFound)
+    }
+
+    @Test
     fun `reorder through HTTP persists positions and preserves superset and set ids`() {
         val userId = "reorder-${UUID.randomUUID()}"
         val exerciseId = UUID.randomUUID()

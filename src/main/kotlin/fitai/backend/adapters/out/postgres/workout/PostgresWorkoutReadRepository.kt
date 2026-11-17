@@ -12,7 +12,10 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Repository
-class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutReadRepository {
+class PostgresWorkoutReadRepository(
+    private val em: EntityManager,
+    private val workoutJpaRepository: WorkoutJpaRepository,
+) : WorkoutReadRepository {
     @Transactional(readOnly = true)
     override fun list(
         userId: String,
@@ -50,11 +53,7 @@ class PostgresWorkoutReadRepository(private val em: EntityManager) : WorkoutRead
 
     @Transactional(readOnly = true)
     override fun findById(userId: String, workoutId: UUID): WorkoutDetail? {
-        val row = em.createQuery(
-            "select w from WorkoutJpaEntity w where w.id = :id and w.userId = :userId",
-            WorkoutJpaEntity::class.java,
-        ).setParameter("id", workoutId).setParameter("userId", userId).resultList.firstOrNull()
-            ?: return null
+        val row = workoutJpaRepository.findByIdAndUserId(workoutId, userId) ?: return null
         return row.toDetail()
     }
 

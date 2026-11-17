@@ -62,6 +62,10 @@ class WorkoutJpaEntity(
         em.flush()
         if (supersets.removeIf { it.id !in desiredSupersetIds }) em.flush()
 
+        // Executions and their set results reference the plan and must be removed first.
+        val desiredExecutionIds = domain.exerciseExecutions.map { it.id }.toSet()
+        if (executions.removeIf { it.id !in desiredExecutionIds }) em.flush()
+
         val desiredPlanIds = domain.plannedExercises.map { it.id }.toSet()
         if (plannedExercises.removeIf { it.id !in desiredPlanIds }) em.flush()
         val plansById = plannedExercises.associateBy { it.id }
@@ -75,8 +79,6 @@ class WorkoutJpaEntity(
         }
         em.flush()
 
-        val desiredExecutionIds = domain.exerciseExecutions.map { it.id }.toSet()
-        if (executions.removeIf { it.id !in desiredExecutionIds }) em.flush()
         val executionsById = executions.associateBy { it.id }
         domain.exerciseExecutions.forEach { source ->
             val target = executionsById[source.id] ?: ExerciseExecutionJpaEntity(source.id).also {
