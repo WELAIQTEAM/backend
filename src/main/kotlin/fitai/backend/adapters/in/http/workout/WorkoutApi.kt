@@ -69,6 +69,10 @@ interface WorkoutApi {
         @RequestBody body: ReplaceWorkoutPlanRequest,
     ): ResponseEntity<WorkoutResponse>
 
+    @Operation(summary = "Change rest for a planned exercise", description = "Available before and during a workout, including for any superset member. Zero disables rest.")
+    @PutMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/rest")
+    fun changePlannedExerciseRest(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: UpdateExerciseRestRequest): ResponseEntity<WorkoutResponse>
+
     @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together, but can be reordered within the superset. Available before and during a workout.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workout with reordered exercises", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
@@ -121,13 +125,6 @@ interface WorkoutApi {
     @Operation(summary = "Record a planned or extra set, creating the execution if needed", description = "Use planned_set_id for a planned set or omit it for an extra set. A selected replacement exercise can use the original planned set IDs.")
     @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/sets")
     fun recordPlannedExerciseSet(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: RecordPlannedExerciseSetRequest): ResponseEntity<WorkoutIdResponse>
-
-    @Operation(summary = "Select an exercise")
-    @PostMapping("/{workoutId}/exercise-executions")
-    fun selectExercise(
-        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
-        @RequestBody body: SelectWorkoutExerciseRequest,
-    ): ResponseEntity<WorkoutIdResponse>
 
     @Operation(summary = "Change a selected exercise")
     @PatchMapping("/{workoutId}/exercise-executions/{executionId}")

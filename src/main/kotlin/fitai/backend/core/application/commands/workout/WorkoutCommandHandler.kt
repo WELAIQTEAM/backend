@@ -32,7 +32,7 @@ class WorkoutCommandHandler(
             for (item in command.exercises) {
                 val type = exercises.measurementType(item.exerciseId)
                     ?: return@change failure("exercise.not_found", "Exercise was not found")
-                drafts += PlannedExerciseDraft(item.exerciseId, type, item.notes, item.sets)
+                drafts += PlannedExerciseDraft(item.exerciseId, type, item.notes, item.sets, item.restSeconds)
             }
             workout.replacePlan(drafts)
         }
@@ -80,14 +80,6 @@ class WorkoutCommandHandler(
             val type = exercises.measurementType(exerciseId)
                 ?: return@change failure("exercise.not_found", "Exercise was not found")
             workout.recordPlannedExerciseSet(planned.id, command.actualExerciseId, command.values, type)
-        }
-
-    fun selectExercise(command: SelectWorkoutExerciseCommand): DomainResult<UUID> =
-        change(command.userId, command.workoutId) { workout ->
-            if (exercises.measurementType(command.actualExerciseId) == null) {
-                return@change failure("exercise.not_found", "Exercise was not found")
-            }
-            workout.selectExercise(command.actualExerciseId, command.plannedExerciseId, command.notes)
         }
 
     fun changeSelectedExercise(command: ChangeSelectedExerciseCommand): DomainResult<Unit> =

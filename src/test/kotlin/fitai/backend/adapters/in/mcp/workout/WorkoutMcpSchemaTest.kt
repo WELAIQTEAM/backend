@@ -9,6 +9,16 @@ import kotlin.test.assertTrue
 
 class WorkoutMcpSchemaTest {
     @Test
+    fun `additional exercises use the single workout exercise tool`() {
+        val toolNames = WorkoutMcpApi::class.java.declaredMethods.mapNotNull { it.getAnnotation(McpTool::class.java)?.name }.toSet()
+        assertTrue("add_workout_exercise" in toolNames)
+        assertTrue("record_planned_workout_set" in toolNames)
+        assertTrue("select_workout_exercise" !in toolNames)
+        val restTool = WorkoutMcpApi::class.java.declaredMethods.single { it.getAnnotation(McpTool::class.java)?.name == "change_workout_exercise_rest" }
+        assertEquals(3, restTool.parameterCount)
+    }
+
+    @Test
     fun `all tool parameters have matching descriptions and required flags on interface and implementation`() {
         val methods = WorkoutMcpApi::class.java.declaredMethods.filter { it.isAnnotationPresent(McpTool::class.java) }
         assertTrue(methods.isNotEmpty())

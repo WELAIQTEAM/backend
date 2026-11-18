@@ -14,7 +14,7 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
 
-data class CreateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: String? = null, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val startNow: Boolean = false)
+data class CreateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: String? = null, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val startNow: Boolean = false, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val exercises: List<PlannedExerciseRequest> = emptyList())
 data class UpdateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val scheduledDate: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class PlannedSetRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val setKind: String = "working",
@@ -33,18 +33,16 @@ data class PlannedExerciseRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val sets: List<PlannedSetRequest> = emptyList(),
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, minimum = "0", defaultValue = "0") val restSeconds: Int = 0,
 ) {
-    fun toCommand() = PlannedExerciseCommand(exerciseId, notes, sets.map { it.toDraft() })
+    fun toCommand() = PlannedExerciseCommand(exerciseId, notes, sets.map { it.toDraft() }, restSeconds)
 }
+
+data class UpdateExerciseRestRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0") val restSeconds: Int?)
 
 data class ReplaceWorkoutPlanRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<PlannedExerciseRequest>)
 data class ReplacePlannedExerciseRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID)
 data class ReorderWorkoutExercisesRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plannedExerciseIds: List<UUID>)
-data class SelectWorkoutExerciseRequest(
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val plannedExerciseId: UUID? = null,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
-)
 data class ChangeSelectedExerciseRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class UpdateExecutionNotesRequest(@field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class SetExecutionRequest(

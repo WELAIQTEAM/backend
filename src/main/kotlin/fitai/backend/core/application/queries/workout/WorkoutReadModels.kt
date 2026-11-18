@@ -41,6 +41,7 @@ data class PlannedExerciseDetail(
     val notes: String?,
     val sets: List<PlannedSetDetail>,
     val supersetId: UUID? = null,
+    val restSeconds: Int = 0,
 )
 
 data class SetExecutionDetail(

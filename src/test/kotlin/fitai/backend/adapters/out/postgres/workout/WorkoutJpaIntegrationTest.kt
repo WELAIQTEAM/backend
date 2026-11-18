@@ -52,6 +52,70 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `add exercise and record extra sets through HTTP`() {
+        val user = "extra-exercise-${UUID.randomUUID()}"
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        jdbc.update("insert into exercise_categories(id, name) values (919092, 'Extra exercise HTTP')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919092, 'Test', 'reps')", exercise)
+        val workoutId = createWorkout.create(CreateWorkoutCommand(user, "Workout", startNow = true)).getOrThrow()
+        val added = mvc.perform(post("/api/v1/workouts/$workoutId/planned-exercises").with(jwt().jwt { it.subject(user) })
+            .contentType(MediaType.APPLICATION_JSON).content("""{"exercise_id":"$exercise"}"""))
+            .andExpect(status().isCreated).andReturn()
+        val id = com.fasterxml.jackson.databind.ObjectMapper().readTree(added.response.contentAsString).get("id").asText()
+        mvc.perform(put("/api/v1/workouts/$workoutId/planned-exercises/$id/rest").with(jwt().jwt { it.subject(user) })
+            .contentType(MediaType.APPLICATION_JSON).content("""{"rest_seconds":45}"""))
+            .andExpect(status().isOk).andExpect(jsonPath("$.plan[0].rest_seconds").value(45))
+        val setPath = "/api/v1/workouts/$workoutId/planned-exercises/$id/sets"
+        for (reps in listOf(8, 10)) {
+            mvc.perform(post(setPath).with(jwt().jwt { it.subject(user) }).contentType(MediaType.APPLICATION_JSON)
+                .content("""{"set":{"outcome":"performed","reps":$reps}}"""))
+                .andExpect(status().isCreated)
+        }
+        em.flush()
+        em.clear()
+        val detail = reads.findById(user, workoutId)!!
+        assertEquals(0, detail.plan.single().sets.size)
+        assertEquals(UUID.fromString(id), detail.executions.single().plannedExerciseId)
+        assertEquals(45, detail.plan.single().restSeconds)
+        assertEquals(listOf(8, 10), detail.executions.single().sets.map { it.reps })
+        assertEquals(listOf(null, null), detail.executions.single().sets.map { it.plannedSetId })
+        mvc.perform(put("/api/v1/workouts/$workoutId/exercise-executions/${detail.executions.single().id}/rest")
+            .with(jwt().jwt { it.subject(user) }).contentType(MediaType.APPLICATION_JSON).content("""{"rest_seconds":60}"""))
+            .andExpect(status().isNotFound)
+        mvc.perform(post("/api/v1/workouts/$workoutId/exercise-executions").with(jwt().jwt { it.subject(user) })
+            .contentType(MediaType.APPLICATION_JSON).content("""{"actual_exercise_id":"$exercise"}"""))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `rest survives creation and HTTP updates`() {
+        val user = "rest-${UUID.randomUUID()}"
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        jdbc.update("insert into exercise_categories(id, name) values (919093, 'Rest HTTP')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919093, 'Test', 'reps')", exercise)
+        val result = mvc.perform(post("/api/v1/workouts").with(jwt().jwt { it.subject(user) })
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"title":"Rest","scheduled_date":"2025-01-01","exercises":[{"exercise_id":"$exercise","rest_seconds":90}]}"""))
+            .andExpect(status().isCreated).andExpect(jsonPath("$.plan[0].rest_seconds").value(90)).andReturn()
+        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        val body = mapper.readTree(result.response.contentAsString)
+        val workoutId = body.get("id").asText()
+        val plannedId = body.get("plan")[0].get("id").asText()
+        em.flush()
+        em.clear()
+        val path = "/api/v1/workouts/$workoutId/planned-exercises/$plannedId/rest"
+        fun change(json: String) = mvc.perform(put(path).with(jwt().jwt { it.subject(user) }).contentType(MediaType.APPLICATION_JSON).content(json))
+        change("""{"rest_seconds":-1}""").andExpect(status().isUnprocessableEntity)
+        change("""{}""").andExpect(status().isUnprocessableEntity)
+        change("""{"rest_seconds":45}""").andExpect(status().isOk).andExpect(jsonPath("$.plan[0].rest_seconds").value(45))
+        em.flush()
+        em.clear()
+        assertEquals(45, workouts.findForUpdate(user, UUID.fromString(workoutId))!!.plannedExercises.single().restSeconds)
+    }
+
+    @Test
     fun `replace exercise through HTTP preserves plan and rejects incompatible targets and logged sets`() {
         val userId = "replace-exercise-${UUID.randomUUID()}"
         val original = UUID.randomUUID()
@@ -64,7 +128,7 @@ class WorkoutJpaIntegrationTest {
         }
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919094, 'Timed', 'duration')", incompatible)
         val workout = Workout.schedule(userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
-        workout.replacePlan(listOf(PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))))).getOrThrow()
+        workout.replacePlan(listOf(PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)), restSeconds = 90))).getOrThrow()
         val planned = workout.plannedExercises.single()
         workouts.save(workout)
         em.flush()
@@ -77,6 +141,7 @@ class WorkoutJpaIntegrationTest {
         em.clear()
         val loaded = workouts.findForUpdate(userId, workout.id)!!
         assertEquals(replacement, loaded.plannedExercises.single().exerciseId)
+        assertEquals(90, loaded.plannedExercises.single().restSeconds)
         assertEquals(planned.sets.single().id, loaded.plannedExercises.single().sets.single().id)
         loaded.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         loaded.recordPlannedExerciseSet(planned.id, null, SetValues(SetOutcome.PERFORMED, planned.sets.single().id, reps = 10), MeasurementType.REPS).getOrThrow()
@@ -270,7 +335,7 @@ class WorkoutJpaIntegrationTest {
         }
         checkPlanned("/api/v1/workouts/$workoutId")
         checkPlanned("/api/v1/workouts/$workoutId/start", start = true)
-        commands.selectExercise(SelectWorkoutExerciseCommand(userId, workoutId, replacementId, reads.findById(userId, workoutId)!!.plan.first().id)).getOrThrow()
+        commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(userId, workoutId, reads.findById(userId, workoutId)!!.plan.first().id, replacementId, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
         mvc.perform(get("/api/v1/workouts/$workoutId").with(jwt().jwt { it.subject(userId) }))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.exercises.length()").value(2))
@@ -359,11 +424,8 @@ class WorkoutJpaIntegrationTest {
         ))).getOrThrow()
         val plan = reads.findById(userId, workoutId)!!.plan.single()
         commands.start(WorkoutByIdCommand(userId, workoutId)).getOrThrow()
-        val executionId = commands.selectExercise(SelectWorkoutExerciseCommand(
-            userId, workoutId, exerciseId, plan.id,
-        )).getOrThrow()
-        val setId = commands.recordSet(RecordWorkoutSetCommand(
-            userId, workoutId, executionId,
+        val setId = commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(
+            userId, workoutId, plan.id, null,
             SetValues(SetOutcome.PERFORMED, plan.sets.single().id, reps = 8, weightKg = BigDecimal("50"),
                 startedAt = Instant.ofEpochMilli(1000), finishedAt = Instant.ofEpochMilli(2000)),
         )).getOrThrow()

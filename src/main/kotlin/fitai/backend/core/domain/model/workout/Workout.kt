@@ -84,6 +84,14 @@ class Workout private constructor(
         }
     }
 
+    fun changeExerciseRest(plannedExerciseId: UUID, restSeconds: Int): DomainResult<Unit> {
+        if (finishedAt != null) return fail("rest_seconds.finished", "Cannot change rest in a finished workout")
+        if (restSeconds < 0) return fail("rest_seconds.invalid", "Rest seconds must be non-negative")
+        if (findPlan(plannedExerciseId) == null) return missing("planned_exercise")
+        plan = plan.changeRest(plannedExerciseId, restSeconds)
+        return Success(Unit)
+    }
+
     fun reorderExercises(ids: List<UUID>): DomainResult<Unit> {
         if (finishedAt != null) return fail("exercise_order.finished", "Cannot reorder exercises in a finished workout")
         return when (val result = plan.reorder(ids)) {
@@ -505,24 +513,27 @@ class Workout private constructor(
             userId: String,
             title: String,
             scheduledDate: LocalDate,
-            id: UUID = UUID.randomUUID()
+            id: UUID = UUID.randomUUID(),
+            exercises: List<PlannedExerciseDraft> = emptyList(),
         ): DomainResult<Workout> =
-            create(id, userId, title, scheduledDate, null)
+            create(id, userId, title, scheduledDate, null, exercises)
 
         fun startUnplanned(
             userId: String,
             title: String,
             at: Instant,
-            id: UUID = UUID.randomUUID()
+            id: UUID = UUID.randomUUID(),
+            exercises: List<PlannedExerciseDraft> = emptyList(),
         ): DomainResult<Workout> =
-            create(id, userId, title, null, at)
+            create(id, userId, title, null, at, exercises)
 
         private fun create(
             id: UUID,
             userId: String,
             title: String,
             date: LocalDate?,
-            at: Instant?
+            at: Instant?,
+            exercises: List<PlannedExerciseDraft> = emptyList(),
         ): DomainResult<Workout> {
             if (userId.isBlank()) return fail("user_id.required", "User ID is required")
             val normalizedTitle = title.trim()
@@ -536,7 +547,11 @@ class Workout private constructor(
                 "date_or_start.required",
                 "Workout needs a scheduled date or a start time"
             )
-            return Success(Workout(id, userId, normalizedTitle, date, start))
+            val plan = when (val result = WorkoutPlan.fromDrafts(exercises)) {
+                is Success -> result.value
+                is DomainResult.Failure -> return result
+            }
+            return Success(Workout(id, userId, normalizedTitle, date, start).also { it.plan = plan })
         }
 
         private fun normalize(at: Instant): Instant? =

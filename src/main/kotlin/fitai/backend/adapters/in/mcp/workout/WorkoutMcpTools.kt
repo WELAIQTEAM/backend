@@ -18,6 +18,7 @@ class WorkoutMcpTools(
     private val commands: WorkoutCommandHandler,
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
     private val replacePlannedExerciseHandler: ReplacePlannedExerciseHandler,
+    private val changeExerciseRestHandler: ChangeExerciseRestHandler,
     private val listWorkouts: ListWorkoutsQueryHandler,
     private val getWorkout: GetWorkoutQueryHandler,
     private val getCompletionPreview: GetCompletionPreviewQueryHandler,
@@ -45,14 +46,16 @@ class WorkoutMcpTools(
     @McpTool(name = "schedule_workout", description = "Schedule one workout for a calendar date in YYYY-MM-DD format.")
     override fun scheduleWorkout(
         @McpToolParam(description = "Workout title") title: String,
-        @McpToolParam(description = "Calendar date in YYYY-MM-DD format") scheduledDate: String
+        @McpToolParam(description = "Calendar date in YYYY-MM-DD format") scheduledDate: String,
+        @McpToolParam(description = "Optional initial exercise plan, including restSeconds per exercise", required = false) exercises: List<PlannedExerciseRequest>?
     ): WorkoutResponse {
         val userId = workoutUserId()
         val command = CreateWorkoutCommand(
             userId,
             title,
             parseWorkoutDate(scheduledDate),
-            false
+            false,
+            exercises.orEmpty().map { it.toCommand() },
         )
 
         return createWorkoutCommandHandler.create(command).fold(
@@ -78,7 +81,7 @@ class WorkoutMcpTools(
     )
     override fun replaceWorkoutPlan(
         @McpToolParam(description = "UUID of the workout") workoutId: String,
-        @McpToolParam(description = "Complete ordered replacement plan: each exercise has exerciseId (catalog UUID), optional notes, and sets; each set has setKind (working or warmup), minReps, maxReps, targetWeightKg, targetDurationSec, and targetDistanceM") exercises: List<PlannedExerciseRequest>
+        @McpToolParam(description = "Complete ordered replacement plan: each exercise has exerciseId (catalog UUID), optional notes, restSeconds (non-negative seconds, default 0), and sets; each set has setKind (working or warmup), minReps, maxReps, targetWeightKg, targetDurationSec, and targetDistanceM") exercises: List<PlannedExerciseRequest>
     ): WorkoutResponse {
         val id = parseMcpUuid(workoutId, "workout_id")
         val userId = workoutUserId()
@@ -87,6 +90,14 @@ class WorkoutMcpTools(
         return commands.replacePlan(command).fold(
             onSuccess = { workoutResponse(id) },
             onFailure = { throw IllegalArgumentException(it.message) },
+        )
+    }
+
+    @McpTool(name = "change_workout_exercise_rest", description = "Change rest in seconds for a planned exercise before workout completion; zero disables rest.")
+    override fun changeWorkoutExerciseRest(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Non-negative rest interval in seconds") restSeconds: Int): WorkoutResponse {
+        val id = parseMcpUuid(workoutId, "workout_id")
+        return changeExerciseRestHandler.handle(ChangeExerciseRestCommand(workoutUserId(), id, parseMcpUuid(plannedExerciseId, "planned_exercise_id"), restSeconds)).fold(
+            onSuccess = { workoutResponse(id) }, onFailure = { throw IllegalArgumentException(it.message) },
         )
     }
 
@@ -156,32 +167,6 @@ class WorkoutMcpTools(
         commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(workoutUserId(), parseMcpUuid(workoutId, "workout_id"), parseMcpUuid(plannedExerciseId, "planned_exercise_id"), actualExerciseId?.let { parseMcpUuid(it, "actual_exercise_id") }, set.toValues())).fold(
             onSuccess = { SetIdMcpResult(it) }, onFailure = { throw IllegalArgumentException(it.message) },
         )
-
-    @McpTool(
-        name = "select_workout_exercise",
-        description = "Select a planned, replacement, or added exercise as pending."
-    )
-    override fun selectWorkoutExercise(
-        @McpToolParam(description = "UUID of the workout") workoutId: String,
-        @McpToolParam(description = "UUID of the exercise from the exercise catalog") actualExerciseId: String,
-        @McpToolParam(
-            description = "UUID of the planned exercise; omit for an exercise added outside the plan",
-            required = false
-        ) plannedExerciseId: String?
-    ): ExecutionIdMcpResult {
-        val command = SelectWorkoutExerciseCommand(
-            workoutUserId(),
-            parseMcpUuid(workoutId, "workout_id"),
-            parseMcpUuid(actualExerciseId, "actual_exercise_id"),
-            plannedExerciseId?.let { parseMcpUuid(it, "planned_exercise_id") },
-            null,
-        )
-
-        return commands.selectExercise(command).fold(
-            onSuccess = { ExecutionIdMcpResult(it) },
-            onFailure = { throw IllegalArgumentException(it.message) },
-        )
-    }
 
     @McpTool(
         name = "change_selected_exercise",

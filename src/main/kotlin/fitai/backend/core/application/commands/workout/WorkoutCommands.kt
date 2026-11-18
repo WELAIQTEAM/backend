@@ -18,6 +18,7 @@ data class PlannedExerciseCommand(
     val exerciseId: UUID,
     val notes: String? = null,
     val sets: List<PlannedSetDraft> = emptyList(),
+    val restSeconds: Int = 0,
 )
 
 data class ReplaceWorkoutPlanCommand(
@@ -28,14 +29,6 @@ data class ReplaceWorkoutPlanCommand(
 
 data class WorkoutByIdCommand(val userId: String, val workoutId: UUID)
 data class ReorderWorkoutExercisesCommand(val userId: String, val workoutId: UUID, val plannedExerciseIds: List<UUID>)
-
-data class SelectWorkoutExerciseCommand(
-    val userId: String,
-    val workoutId: UUID,
-    val actualExerciseId: UUID,
-    val plannedExerciseId: UUID? = null,
-    val notes: String? = null,
-)
 
 data class ChangeSelectedExerciseCommand(
     val userId: String,

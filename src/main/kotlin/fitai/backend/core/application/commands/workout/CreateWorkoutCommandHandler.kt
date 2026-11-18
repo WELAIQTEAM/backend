@@ -1,5 +1,7 @@
 package fitai.backend.core.application.commands.workout
 
+import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
+import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.core.ports.profile.ProfileRepository
 import fitai.backend.core.ports.workout.WorkoutRepository
@@ -16,6 +18,7 @@ data class CreateWorkoutCommand(
     val title: String,
     val scheduledDate: LocalDate? = null,
     val startNow: Boolean = false,
+    val exercises: List<PlannedExerciseCommand> = emptyList(),
 )
 
 @Service
@@ -23,6 +26,7 @@ class CreateWorkoutCommandHandler(
     private val profilesRepository: ProfileRepository,
     private val workoutRepository: WorkoutRepository,
     private val clock: Clock,
+    private val exerciseCatalog: WorkoutExerciseCatalog,
 ) {
 
     @Transactional
@@ -38,10 +42,15 @@ class CreateWorkoutCommandHandler(
             val current = workoutRepository.findInProgress(command.userId)
             if (current != null) return activeWorkoutFailure(current.id)
         }
+        val drafts = command.exercises.map { item ->
+            val type = exerciseCatalog.measurementType(item.exerciseId)
+                ?: return DomainResult.failure("exercise.not_found", "Exercise was not found")
+            PlannedExerciseDraft(item.exerciseId, type, item.notes, item.sets, item.restSeconds)
+        }
         val result = if (command.startNow) {
-            Workout.startUnplanned(command.userId, command.title, clock.instant())
+            Workout.startUnplanned(command.userId, command.title, clock.instant(), exercises = drafts)
         } else {
-            Workout.schedule(command.userId, command.title, command.scheduledDate!!)
+            Workout.schedule(command.userId, command.title, command.scheduledDate!!, exercises = drafts)
         }
 
         return result.fold(

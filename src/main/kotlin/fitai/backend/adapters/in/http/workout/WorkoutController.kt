@@ -18,6 +18,7 @@ class WorkoutController(
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
     private val removePlannedExerciseHandler: RemovePlannedExerciseHandler,
     private val replacePlannedExerciseHandler: ReplacePlannedExerciseHandler,
+    private val changeExerciseRestHandler: ChangeExerciseRestHandler,
 ) : WorkoutApi {
     override fun list(
         jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
@@ -46,6 +47,7 @@ class WorkoutController(
             title = body.title,
             scheduledDate = body.scheduledDate?.let(::parseWorkoutDate),
             startNow = body.startNow,
+            exercises = body.exercises.map { it.toCommand() },
         )
 
         return createWorkoutCommandHandler.create(command)
@@ -99,6 +101,15 @@ class WorkoutController(
 
         return commands.replacePlan(command).fold(
             onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
+    }
+
+    override fun changePlannedExerciseRest(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: UpdateExerciseRestRequest): ResponseEntity<WorkoutResponse> {
+        val user = userId(jwt)
+        val seconds = body.restSeconds ?: throw IllegalArgumentException("rest_seconds is required")
+        return changeExerciseRestHandler.handle(ChangeExerciseRestCommand(user, workoutId, plannedExerciseId, seconds)).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(user, workoutId)) },
             onFailure = { throw WorkoutHttpException(it) },
         )
     }
@@ -210,19 +221,6 @@ class WorkoutController(
             onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
             onFailure = { throw WorkoutHttpException(it) },
         )
-
-    override fun selectExercise(
-        jwt: Jwt, workoutId: UUID, body: SelectWorkoutExerciseRequest,
-    ): ResponseEntity<WorkoutIdResponse> {
-        val command = SelectWorkoutExerciseCommand(
-            userId(jwt), workoutId, body.actualExerciseId, body.plannedExerciseId, body.notes,
-        )
-
-        return commands.selectExercise(command).fold(
-            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(WorkoutIdResponse(it)) },
-            onFailure = { throw WorkoutHttpException(it) },
-        )
-    }
 
     override fun changeSelectedExercise(
         jwt: Jwt, workoutId: UUID, executionId: UUID, body: ChangeSelectedExerciseRequest,

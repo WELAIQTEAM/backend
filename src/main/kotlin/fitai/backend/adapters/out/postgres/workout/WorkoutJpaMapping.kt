@@ -37,6 +37,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
                     ).getOrThrow(),
                 )
             },
+            plan.restSeconds,
         )
     },
     executions.sortedWith(compareBy(nullsLast()) { it.position }).map { execution ->
@@ -75,7 +76,7 @@ internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(
                     set.targetWeightKg, set.targetDurationSec, set.targetDistanceM,
                 )
             },
-            plan.supersetId,
+            plan.supersetId, plan.restSeconds,
         )
     },
     executions.sortedWith(compareBy(nullsLast()) { it.position }).map { execution ->

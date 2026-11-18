@@ -25,6 +25,7 @@ data class PlannedExerciseDraft(
     val measurementType: MeasurementType,
     val notes: String? = null,
     val sets: List<PlannedSetDraft> = emptyList(),
+    val restSeconds: Int = 0,
 )
 
 data class SetValues(

@@ -168,7 +168,8 @@ PostgreSQL дополнительно обеспечивает:
 | `PUT /workouts/{id}/plan` | полностью заменить план |
 | `PUT /workouts/{id}/planned-exercises/{plannedExerciseId}` | заменить упражнение до завершения тренировки |
 | `POST /workouts/{id}/start` | начать запланированную тренировку |
-| `POST /workouts/{id}/exercise-executions` | выбрать плановое/добавленное упражнение |
+| `POST /workouts/{id}/planned-exercises` | добавить упражнение в текущую тренировку без запланированных подходов |
+| `POST /workouts/{id}/planned-exercises/{planned_exercise_id}/sets` | записать подход, в том числе экстра подход без `planned_set_id`; выполнение создаётся автоматически |
 | `PATCH /workouts/{id}/exercise-executions/{execution_id}` | изменить pending-выбор |
 | `PUT /workouts/{id}/exercise-executions/{execution_id}/notes` | изменить заметки |
 | `DELETE /workouts/{id}/exercise-executions/{execution_id}` | удалить pending-выбор |

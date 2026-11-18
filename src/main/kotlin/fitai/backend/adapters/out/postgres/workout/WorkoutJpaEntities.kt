@@ -113,6 +113,7 @@ class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = f
     @field:Column(name = "exercise_id", nullable = false) lateinit var exerciseId: UUID
     @field:Column(name = "position", nullable = false) var position: Int = 0
     @field:Column(name = "notes", columnDefinition = "text") var notes: String? = null
+    @field:Column(name = "rest_seconds", nullable = false) var restSeconds: Int = 0
 
     @field:OneToMany(mappedBy = "plannedExercise", cascade = [CascadeType.ALL], orphanRemoval = true)
     var sets: MutableList<PlannedSetJpaEntity> = mutableListOf()
@@ -121,6 +122,7 @@ class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = f
         exerciseId = source.exerciseId
         position = source.position
         notes = source.notes
+        restSeconds = source.restSeconds
         val desiredIds = source.sets.map { it.id }.toSet()
         if (sets.removeIf { it.id !in desiredIds }) em.flush()
         val byId = sets.associateBy { it.id }

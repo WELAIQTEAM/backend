@@ -17,6 +17,7 @@ class WorkoutPlan internal constructor(
         internal fun fromDrafts(drafts: List<PlannedExerciseDraft>): DomainResult<WorkoutPlan> {
             val exercises = mutableListOf<PlannedExercise>()
             for ((position, draft) in drafts.withIndex()) {
+                if (draft.restSeconds < 0) return DomainResult.failure("workout.rest_seconds.invalid", "Rest seconds must be non-negative")
                 val id = UUID.randomUUID()
                 val sets = mutableListOf<PlannedSet>()
                 for ((setPosition, target) in draft.sets.withIndex()) {
@@ -26,7 +27,7 @@ class WorkoutPlan internal constructor(
                     }
                     sets += PlannedSet(UUID.randomUUID(), id, setPosition, target.kind, targets)
                 }
-                exercises += PlannedExercise(id, draft.exerciseId, position, draft.notes, sets)
+                exercises += PlannedExercise(id, draft.exerciseId, position, draft.notes, sets, draft.restSeconds)
             }
             return DomainResult.Success(WorkoutPlan(exercises))
         }
@@ -41,7 +42,7 @@ class WorkoutPlan internal constructor(
 
     internal fun replaceExercise(id: UUID, exerciseId: UUID): WorkoutPlan {
         val updated = exercises.map { source ->
-            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets)
+            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets, source.restSeconds)
             else source
         }
         val byId = updated.associateBy { it.id }
@@ -54,12 +55,23 @@ class WorkoutPlan internal constructor(
         return WorkoutPlan(updated, groups)
     }
 
+    internal fun changeRest(id: UUID, restSeconds: Int): WorkoutPlan {
+        val updated = exercises.map { source ->
+            if (source.id == id) PlannedExercise(source.id, source.exerciseId, source.position, source.notes, source.sets, restSeconds) else source
+        }
+        val byId = updated.associateBy { it.id }
+        val groups = supersets.map { group ->
+            (PlannedSuperset.create(group.id, group.exercises.map { byId.getValue(it.id) }) as DomainResult.Success).value
+        }
+        return WorkoutPlan(updated, groups)
+    }
+
     internal fun removeExercise(id: UUID): DomainResult<WorkoutPlan> {
         if (exercises.none { it.id == id }) {
             return DomainResult.failure("workout.planned_exercise.not_found", "Planned exercise was not found")
         }
         val remaining = exercises.filterNot { it.id == id }.mapIndexed { position, source ->
-            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets)
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds)
         }
         val byId = remaining.associateBy { it.id }
         val groups = mutableListOf<PlannedSuperset>()
@@ -82,7 +94,7 @@ class WorkoutPlan internal constructor(
         val byId = exercises.associateBy { it.id }
         val reordered = ids.mapIndexed { position, id ->
             val source = byId.getValue(id)
-            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets)
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds)
         }
         val positions = ids.withIndex().associate { it.value to it.index }
         for (group in supersets) {

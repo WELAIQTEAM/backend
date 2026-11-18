@@ -18,6 +18,7 @@ interface WorkoutMcpApi {
     fun scheduleWorkout(
         @McpToolParam(description = "Workout title") title: String,
         @McpToolParam(description = "Calendar date in YYYY-MM-DD format") scheduledDate: String,
+        @McpToolParam(description = "Optional initial exercise plan, including restSeconds per exercise", required = false) exercises: List<PlannedExerciseRequest>?,
     ): WorkoutResponse
 
     @McpTool(name = "start_unplanned_workout", description = "Start a workout now without a plan.")
@@ -29,8 +30,11 @@ interface WorkoutMcpApi {
     )
     fun replaceWorkoutPlan(
         @McpToolParam(description = "UUID of the workout") workoutId: String,
-        @McpToolParam(description = "Complete ordered replacement plan: each exercise has exerciseId (catalog UUID), optional notes, and sets; each set has setKind (working or warmup), minReps, maxReps, targetWeightKg, targetDurationSec, and targetDistanceM") exercises: List<PlannedExerciseRequest>,
+        @McpToolParam(description = "Complete ordered replacement plan: each exercise has exerciseId (catalog UUID), optional notes, restSeconds (non-negative seconds, default 0), and sets; each set has setKind (working or warmup), minReps, maxReps, targetWeightKg, targetDurationSec, and targetDistanceM") exercises: List<PlannedExerciseRequest>,
     ): WorkoutResponse
+
+    @McpTool(name = "change_workout_exercise_rest", description = "Change rest in seconds for a planned exercise before workout completion; zero disables rest.")
+    fun changeWorkoutExerciseRest(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Non-negative rest interval in seconds") restSeconds: Int): WorkoutResponse
 
     @McpTool(name = "create_workout_superset", description = "Group at least two adjacent planned exercises with equal set counts before starting the workout.")
     fun createWorkoutSuperset(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUIDs, not catalog exercise IDs") plannedExerciseIds: List<String>): WorkoutResponse
@@ -55,16 +59,6 @@ interface WorkoutMcpApi {
 
     @McpTool(name = "record_planned_workout_set", description = "Record a set by planned exercise ID; the execution is created automatically if needed.")
     fun recordPlannedWorkoutSet(@McpToolParam(description = "Workout UUID") workoutId: String, @McpToolParam(description = "Planned exercise UUID") plannedExerciseId: String, @McpToolParam(description = "Optional replacement catalog exercise UUID", required = false) actualExerciseId: String?, @McpToolParam(description = "Set outcome and actual values, with optional plannedSetId") set: SetExecutionRequest): SetIdMcpResult
-
-    @McpTool(
-        name = "select_workout_exercise",
-        description = "Select a planned, replacement, or added exercise as pending."
-    )
-    fun selectWorkoutExercise(
-        @McpToolParam(description = "UUID of the workout") workoutId: String,
-        @McpToolParam(description = "UUID of the exercise from the exercise catalog") actualExerciseId: String,
-        @McpToolParam(description = "UUID of the planned exercise; omit for an exercise added outside the plan", required = false) plannedExerciseId: String?
-    ): ExecutionIdMcpResult
 
     @McpTool(
         name = "change_selected_exercise",
