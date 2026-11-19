@@ -1,11 +1,11 @@
 package fitai.backend.adapters.`in`.http.catalog
 
 import io.swagger.v3.oas.annotations.media.Schema
+import fitai.backend.adapters.`in`.http.ErrorResponse
+import fitai.backend.shared.domain.DomainError
 
-import fitai.backend.core.application.commands.catalog.CatalogConflict
 import fitai.backend.core.application.commands.catalog.CatalogImportCommand
 import fitai.backend.core.application.commands.catalog.CatalogImportResult
-import fitai.backend.core.application.commands.catalog.CatalogRuleViolation
 import fitai.backend.core.application.commands.catalog.CategoryImport
 import fitai.backend.core.application.commands.catalog.ExerciseImport
 import fitai.backend.core.application.commands.catalog.ExerciseMuscleImport
@@ -53,7 +53,6 @@ data class CatalogImportRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exercises: List<ExerciseImportRequest>,
 )
 
-data class CatalogErrorResponse(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val detail: String)
 
 @RestController
 class CatalogController(
@@ -77,8 +76,7 @@ class CatalogController(
         ).fold(
             onSuccess = { it },
             onFailure = {
-                if (it.code == "catalog.import.conflict") throw CatalogConflict(it.message)
-                throw CatalogRuleViolation(it.message)
+                throw CatalogHttpException(it)
             },
         )
     }
@@ -97,11 +95,11 @@ class CatalogController(
 
     override fun exercise(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
         queries.exercise(exerciseId)?.let { ResponseEntity.ok(it) }
-            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(CatalogErrorResponse("Resource not found"))
+            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse("catalog.exercise.not_found", "Resource not found"))
 
     override fun alternatives(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
         queries.alternatives(exerciseId)?.let { ResponseEntity.ok(it) }
-            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(CatalogErrorResponse("Resource not found"))
+            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse("catalog.exercise.not_found", "Resource not found"))
 
     companion object {
         private val MEASUREMENT_TYPES = setOf("reps", "reps_weight", "duration", "distance_duration")
@@ -110,23 +108,22 @@ class CatalogController(
 
 @RestControllerAdvice(assignableTypes = [CatalogController::class])
 class CatalogAdvice {
-    @ExceptionHandler(CatalogRuleViolation::class)
-    @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-    fun invalid(error: CatalogRuleViolation) = CatalogErrorResponse(error.message ?: "Invalid catalog import")
+    @ExceptionHandler(CatalogHttpException::class)
+    fun invalid(error: CatalogHttpException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(if (error.error.code == "catalog.import.conflict") HttpStatus.CONFLICT else HttpStatus.UNPROCESSABLE_CONTENT)
+            .body(ErrorResponse(error.error))
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-    fun unreadable() = CatalogErrorResponse("Invalid catalog import")
-
-    @ExceptionHandler(CatalogConflict::class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    fun conflict(error: CatalogConflict) = CatalogErrorResponse(error.message ?: "Catalog conflict")
+    fun unreadable() = ErrorResponse("catalog.request.invalid", "Invalid catalog import")
 
     @ExceptionHandler(DataIntegrityViolationException::class)
     @ResponseStatus(HttpStatus.CONFLICT)
-    fun integrity() = CatalogErrorResponse("Constraint conflict")
+    fun integrity() = ErrorResponse("catalog.constraint.conflict", "Constraint conflict")
 
     @ExceptionHandler(IllegalArgumentException::class, MethodArgumentTypeMismatchException::class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
-    fun invalidQuery() = CatalogErrorResponse("Invalid catalog query")
+    fun invalidQuery() = ErrorResponse("catalog.request.invalid", "Invalid catalog query")
 }
+
+class CatalogHttpException(val error: DomainError) : RuntimeException(error.message)

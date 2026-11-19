@@ -1,8 +1,10 @@
 package fitai.backend.adapters.`in`.http.workout
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -21,7 +23,7 @@ interface WorkoutApi {
     @Operation(summary = "List workouts")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workouts", content = [Content(array = ArraySchema(schema = Schema(implementation = WorkoutSummaryResponse::class)))]),
-        ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping
     fun list(
@@ -37,8 +39,11 @@ interface WorkoutApi {
     @Operation(summary = "Create a scheduled workout or start one now")
     @ApiResponses(value = [
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Profile required", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "422", description = "Invalid workout", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Profile required or another workout is in progress", content = [Content(
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(name = "Active workout", value = """{"code":"workout.already_in_progress","detail":"Finish the current workout before starting another one","meta":{"workoutId":"a5b3e6d8-50c5-4a77-85af-0c8b59d8012c"}}""")],
+        )]),
+        ApiResponse(responseCode = "422", description = "Invalid workout", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PostMapping
     fun create(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @RequestBody body: CreateWorkoutRequest): ResponseEntity<WorkoutResponse>
@@ -46,7 +51,7 @@ interface WorkoutApi {
     @Operation(summary = "Get a workout")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/{workoutId}")
     fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
@@ -76,9 +81,9 @@ interface WorkoutApi {
     @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together, but can be reordered within the superset. Available before and during a workout.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workout with reordered exercises", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Workout is finished", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "422", description = "Invalid order or split superset", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Workout is finished", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid order or split superset", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PutMapping("/{workoutId}/exercise-order")
     fun reorderExercises(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: ReorderWorkoutExercisesRequest): ResponseEntity<WorkoutResponse>
@@ -106,8 +111,8 @@ interface WorkoutApi {
     @Operation(summary = "Remove a planned exercise", description = "Available in any workout status if the exercise has no performed sets. Associated selections and skipped results are removed; a superset with fewer than two exercises is dissolved.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "204", description = "Exercise removed"),
-        ApiResponse(responseCode = "404", description = "Workout or planned exercise not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Exercise has performed sets", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout or planned exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Exercise has performed sets", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @DeleteMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
     fun removePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID): ResponseEntity<Void>
@@ -115,9 +120,9 @@ interface WorkoutApi {
     @Operation(summary = "Replace a planned exercise", description = "Available before or during a workout when the exercise has no recorded sets. Existing planned targets must match the replacement exercise's measurement type.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Updated workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "404", description = "Workout or exercise not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Workout is finished or exercise has recorded sets", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
-        ApiResponse(responseCode = "422", description = "Planned targets do not match the replacement", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Workout is finished or exercise has recorded sets", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Planned targets do not match the replacement", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PutMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
     fun replacePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: ReplacePlannedExerciseRequest): ResponseEntity<WorkoutResponse>
@@ -178,7 +183,7 @@ interface WorkoutApi {
     @Operation(summary = "Preview remaining planned exercises and sets")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Completion preview", content = [Content(schema = Schema(implementation = CompletionPreviewResponse::class))]),
-        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = WorkoutErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/{workoutId}/completion-preview")
     fun completionPreview(

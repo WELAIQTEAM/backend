@@ -1,5 +1,6 @@
 package fitai.backend.adapters.`in`.http.catalog
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.core.application.commands.catalog.CatalogImportResult
 import fitai.backend.core.application.queries.catalog.CategoryView
 import fitai.backend.core.application.queries.catalog.ExerciseAlternativeView
@@ -44,7 +45,7 @@ interface CatalogApi {
     @Operation(summary = "Search exercises")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Exercises", content = [Content(array = ArraySchema(schema = Schema(implementation = ExerciseSummaryView::class)))]),
-        ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = CatalogErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/exercises")
     fun exercises(
@@ -60,7 +61,7 @@ interface CatalogApi {
     @Operation(summary = "Get exercise")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Exercise", content = [Content(schema = Schema(implementation = ExerciseDetailView::class))]),
-        ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = CatalogErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/exercises/{exercise_id}")
     fun exercise(
@@ -71,7 +72,7 @@ interface CatalogApi {
     @Operation(summary = "List exercise alternatives")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Alternatives", content = [Content(array = ArraySchema(schema = Schema(implementation = ExerciseAlternativeView::class)))]),
-        ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = CatalogErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/exercises/{exercise_id}/alternatives")
     fun alternatives(

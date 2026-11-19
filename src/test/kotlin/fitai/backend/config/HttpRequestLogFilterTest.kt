@@ -6,6 +6,7 @@ import fitai.backend.adapters.`in`.http.workout.WorkoutHttpAdvice
 import fitai.backend.adapters.`in`.http.workout.WorkoutHttpException
 import fitai.backend.shared.domain.DomainError
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
@@ -31,6 +32,18 @@ class HttpRequestLogFilterTest {
 
         assertTrue(output.out.contains("-> 422"))
         assertTrue(output.out.contains("errorCode=workout.completion.empty"))
+    }
+
+    @Test
+    fun `active workout conflict contains metadata in the shared error response`() {
+        val id = "a5b3e6d8-50c5-4a77-85af-0c8b59d8012c"
+        val response = WorkoutHttpAdvice().domainFailure(
+            WorkoutHttpException(DomainError("workout.already_in_progress", "Finish the current workout", mapOf("workoutId" to id))),
+            MockHttpServletRequest(),
+        )
+        assertEquals(409, response.statusCode.value())
+        assertEquals("workout.already_in_progress", response.body?.code)
+        assertEquals(mapOf("workoutId" to id), response.body?.meta)
     }
 
     @Test

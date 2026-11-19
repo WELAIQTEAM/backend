@@ -26,7 +26,7 @@ class ProfileController(
                     )
                 },
                 onFailure = {
-                    throw ProfileHttpException(HttpStatus.NOT_FOUND, it.message)
+                    throw ProfileHttpException(HttpStatus.NOT_FOUND, it)
                 }
             )
     }
@@ -47,7 +47,7 @@ class ProfileController(
                 ResponseEntity.ok(SaveProfileResponse(it))
             },
             onFailure = {
-                throw ProfileHttpException(HttpStatus.UNPROCESSABLE_CONTENT, it.message)
+                throw ProfileHttpException(HttpStatus.UNPROCESSABLE_CONTENT, it)
             }
         )
     }

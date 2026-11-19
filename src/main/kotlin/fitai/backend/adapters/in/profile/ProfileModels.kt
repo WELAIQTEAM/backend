@@ -16,6 +16,3 @@ data class UserProfileResponse(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class SaveProfileResponse(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: String)
-
-@JsonInclude(JsonInclude.Include.NON_NULL)
-data class ProfileErrorResponse(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val detail: String)

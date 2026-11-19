@@ -1,9 +1,11 @@
 package fitai.backend.adapters.`in`.http.workouthistory
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.adapters.`in`.http.workout.parseWorkoutInstant
 import fitai.backend.core.application.queries.workout.WorkoutHistoryQuery
 import fitai.backend.core.application.queries.workout.WorkoutHistoryQueryHandler
 import fitai.backend.shared.domain.fold
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.RestController
@@ -16,7 +18,12 @@ class WorkoutHistoryController(private val history: WorkoutHistoryQueryHandler) 
         startedToMs: Long,
         limit: Int,
         offset: Int,
-    ): ResponseEntity<List<WorkoutHistoryResponse>> {
+    ): ResponseEntity<*> {
+        if (startedFromMs !in 0..253_402_300_799_999L || startedToMs !in 0..253_402_300_799_999L) {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(ErrorResponse("workout.request.invalid", "Invalid workout request"))
+        }
+
         val query = WorkoutHistoryQuery(
             userId = requireNotNull(jwt.subject),
             from = parseWorkoutInstant(startedFromMs),
@@ -28,7 +35,7 @@ class WorkoutHistoryController(private val history: WorkoutHistoryQueryHandler) 
         return history.handle(query)
             .fold(
                 onSuccess = { ResponseEntity.ok(it.map { workout -> workout.toHistoryResponse() }) },
-                onFailure = { throw IllegalArgumentException(it.message) },
+                onFailure = { ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ErrorResponse(it)) },
             )
     }
 }

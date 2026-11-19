@@ -8,8 +8,11 @@ import fitai.backend.core.application.queries.workout.WorkoutSummary
 import fitai.backend.core.application.queries.workout.ExerciseExecutionDetail
 import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import fitai.backend.core.application.queries.catalog.ExerciseMuscleView
+import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import jakarta.servlet.ServletException
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springdoc.core.configuration.SpringDocConfiguration
@@ -85,10 +88,50 @@ class WorkoutHistoryApiTest {
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
         try {
             val query = WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 101, 0)
-            `when`(history.handle(query)).thenReturn(DomainResult.failure("workout.limit.invalid", "Invalid limit"))
+            `when`(history.handle(query)).thenReturn(DomainResult.failure(DomainError("workout.limit.invalid", "Invalid limit", mapOf("max" to "100"))))
             mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000")
                 .param("started_to_ms", "2000").param("limit", "101"))
                 .andExpect(status().isUnprocessableContent)
+                .andExpect(jsonPath("$.code").value("workout.limit.invalid"))
+                .andExpect(jsonPath("$.detail").value("Invalid limit"))
+                .andExpect(jsonPath("$.meta.max").value("100"))
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
+    }
+
+    @Test
+    fun `invalid request parameters use the common error response`() {
+        mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "invalid").param("started_to_ms", "2000"))
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("workout.request.invalid"))
+            .andExpect(jsonPath("$.meta").isEmpty)
+    }
+
+    @Test
+    fun `out of range time is rejected without invoking the query`() {
+        val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
+        SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
+        try {
+            mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "-1").param("started_to_ms", "2000"))
+                .andExpect(status().isUnprocessableContent)
+                .andExpect(jsonPath("$.code").value("workout.request.invalid"))
+            org.mockito.Mockito.verifyNoInteractions(history)
+        } finally {
+            SecurityContextHolder.clearContext()
+        }
+    }
+
+    @Test
+    fun `unexpected illegal argument from handler is not classified as invalid input`() {
+        val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
+        SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
+        try {
+            val query = WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)
+            `when`(history.handle(query)).thenThrow(IllegalArgumentException("unexpected failure"))
+            assertThrows<ServletException> {
+                mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000").param("started_to_ms", "2000"))
+            }
         } finally {
             SecurityContextHolder.clearContext()
         }
@@ -99,5 +142,6 @@ class WorkoutHistoryApiTest {
         mvc.perform(get("/v3/api-docs"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.paths['/api/v1/workout-history'].get.summary").value("List finished workouts by start time"))
+            .andExpect(jsonPath("$.paths['/api/v1/workout-history'].get.responses['422'].content['application/json'].schema['\$ref']").value("#/components/schemas/ErrorResponse"))
     }
 }

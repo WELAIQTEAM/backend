@@ -1,5 +1,6 @@
 package fitai.backend.adapters.`in`.http.profile
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -7,7 +8,6 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.tags.Tag
-import fitai.backend.adapters.`in`.profile.ProfileErrorResponse
 import fitai.backend.adapters.`in`.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.profile.UserProfileResponse
 import org.springframework.http.ResponseEntity
@@ -33,7 +33,7 @@ interface ProfileApi {
             ApiResponse(
                 responseCode = "404",
                 description = "Profile not found",
-                content = [Content(schema = Schema(implementation = ProfileErrorResponse::class))]
+                content = [Content(schema = Schema(implementation = ErrorResponse::class))]
             ),
         ]
     )
@@ -51,7 +51,7 @@ interface ProfileApi {
             ApiResponse(
                 responseCode = "422",
                 description = "Invalid profile values",
-                content = [Content(schema = Schema(implementation = ProfileErrorResponse::class))]
+                content = [Content(schema = Schema(implementation = ErrorResponse::class))]
             ),
         ]
     )

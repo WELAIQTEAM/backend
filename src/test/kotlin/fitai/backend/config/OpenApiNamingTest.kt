@@ -1,5 +1,6 @@
 package fitai.backend.config
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.adapters.`in`.http.profile.ProfileController
 import fitai.backend.adapters.`in`.profile.UserProfileResponse
 import fitai.backend.adapters.`in`.http.workout.WorkoutResponse
@@ -9,6 +10,7 @@ import fitai.backend.adapters.`in`.http.workout.PlannedSetResponse
 import tools.jackson.databind.ObjectMapper
 import org.springframework.ai.util.JsonHelper
 import java.util.UUID
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
@@ -44,6 +46,10 @@ class OpenApiNamingTest {
     fun `profile schemas use snake case`() {
         mvc.perform(get("/v3/api-docs"))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.components.schemas.ErrorResponse.required", hasItem("code")))
+            .andExpect(jsonPath("$.components.schemas.ErrorResponse.required", hasItem("detail")))
+            .andExpect(jsonPath("$.components.schemas.ErrorResponse.required", hasItem("meta")))
+            .andExpect(jsonPath("$.components.schemas.ErrorResponse.properties.meta").exists())
             .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.properties.weight_kg").exists())
             .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.properties.max_push_ups").exists())
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.properties.bench_press_kg").exists())
@@ -55,6 +61,17 @@ class OpenApiNamingTest {
             .andExpect(jsonPath("$.components.schemas.UserProfileResponse.required", not(hasItem("max_push_ups"))))
             .andExpect(jsonPath("$.components.schemas.SaveProfileRequest.properties.max_push_ups.type", hasItem("null")))
     }
+    @Test
+    fun `error response always includes metadata and preserves its keys`() {
+        val empty = mapper.readTree(mapper.writeValueAsString(ErrorResponse("profile.not_found", "Profile not found")))
+        assertTrue(empty.has("meta"))
+        assertTrue(empty["meta"].isObject)
+        assertEquals(0, empty["meta"].size())
+        val conflict = mapper.readTree(mapper.writeValueAsString(ErrorResponse("workout.already_in_progress", "Conflict", mapOf("workoutId" to "123"))))
+        assertEquals("123", conflict["meta"]["workoutId"].asText())
+        assertFalse(conflict.has("workoutId"))
+    }
+
     @Test
     fun `workout list response contains exercises without plan or executions`() {
         val response = WorkoutSummaryResponse(UUID.randomUUID(), "Training", null, null, null, null, "scheduled", emptyList())

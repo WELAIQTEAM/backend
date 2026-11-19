@@ -35,7 +35,7 @@ class WorkoutController(
         return listWorkouts.handle(query)
             .fold(
                 onSuccess = { ResponseEntity.ok(it.map { workout -> workout.toListHttp() }) },
-                onFailure = { throw IllegalArgumentException(it.message) },
+                onFailure = { throw WorkoutHttpException(it) },
             )
     }
 

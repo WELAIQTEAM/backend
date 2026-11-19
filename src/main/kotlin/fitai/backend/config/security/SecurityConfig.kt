@@ -1,5 +1,8 @@
 package fitai.backend.config.security
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
+import tools.jackson.databind.ObjectMapper
+import org.springframework.http.MediaType
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
@@ -18,6 +21,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler
 import java.time.Instant
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
@@ -60,11 +64,11 @@ class SecurityConfig @Autowired constructor(
 
     @Bean
     @Order(2)
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    fun securityFilterChain(http: HttpSecurity, objectMapper: ObjectMapper): SecurityFilterChain {
         http.csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
-                it.requestMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                it.requestMatchers("/error", "/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/admin/catalog/import").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/me").authenticated()
                     .requestMatchers(HttpMethod.PUT, "/api/v1/me").authenticated()
@@ -72,6 +76,13 @@ class SecurityConfig @Autowired constructor(
             }
             .oauth2ResourceServer { resource ->
                 resource.jwt { jwt -> jwt.decoder(jwtDecoder()) }
+                resource.accessDeniedHandler { request, response, exception ->
+                    BearerTokenAccessDeniedHandler().handle(request, response, exception)
+                    if (request.requestURI.startsWith("/api/")) {
+                        response.contentType = MediaType.APPLICATION_JSON_VALUE
+                        objectMapper.writeValue(response.writer, ErrorResponse("auth.forbidden", "Access denied"))
+                    }
+                }
                 resource.authenticationEntryPoint { request, response, exception ->
                     if (logAuthFailures) {
                         val bearerPresent = request.getHeader("Authorization")?.startsWith("Bearer ", ignoreCase = true) == true
@@ -79,6 +90,10 @@ class SecurityConfig @Autowired constructor(
                             request.method, request.requestURI, bearerPresent, exception.javaClass.simpleName)
                     }
                     BearerTokenAuthenticationEntryPoint().commence(request, response, exception)
+                    if (request.requestURI.startsWith("/api/")) {
+                        response.contentType = MediaType.APPLICATION_JSON_VALUE
+                        objectMapper.writeValue(response.writer, ErrorResponse("auth.unauthenticated", "Authentication required"))
+                    }
                 }
             }
         return http.build()

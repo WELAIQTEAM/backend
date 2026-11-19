@@ -35,7 +35,7 @@ class WorkoutHistoryControllerTest {
         `when`(handler.handle(WorkoutHistoryQuery("user", start, end, 100, 0))).thenReturn(DomainResult.success(listOf(workout)))
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
 
-        val response = controller.list(jwt, 1000, 2000, 100, 0).body!!.single()
+        val response = (controller.list(jwt, 1000, 2000, 100, 0).body as List<*>).single() as WorkoutHistoryResponse
         assertEquals(actualId, response.exercises[0].exerciseId)
         assertEquals("Actual", response.exercises[0].name)
         assertEquals(listOf(actualMuscle), response.exercises[0].muscles)

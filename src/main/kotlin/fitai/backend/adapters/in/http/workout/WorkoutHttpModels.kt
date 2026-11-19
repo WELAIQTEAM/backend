@@ -106,19 +106,6 @@ data class CompletionPreviewResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val emptyAdded: List<UUID>,
 )
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
-data class WorkoutErrorResponse(
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val detail: String,
-    @field:Schema(
-        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
-        nullable = true
-    ) val code: String? = null,
-    @field:Schema(
-        requiredMode = Schema.RequiredMode.NOT_REQUIRED,
-        nullable = true
-    ) val workoutId: String? = null
-)
-
 internal fun WorkoutDetail.toListHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
     summary.id, summary.title, summary.scheduledDate, summary.startedAt?.toEpochMilli(),
     summary.finishedAt?.toEpochMilli(), summary.notes, summary.status, exercises,

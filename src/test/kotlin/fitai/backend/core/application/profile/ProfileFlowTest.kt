@@ -3,7 +3,7 @@ package fitai.backend.core.application.profile
 import fitai.backend.adapters.`in`.http.profile.ProfileController
 import fitai.backend.adapters.`in`.http.profile.ProfileHttpException
 import fitai.backend.adapters.`in`.http.profile.ProfileValidationAdvice
-import fitai.backend.adapters.`in`.http.profile.ProfileErrorResponse
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.adapters.`in`.http.profile.SaveProfileRequest
 import fitai.backend.adapters.`in`.http.profile.SaveProfileResponse
 import fitai.backend.adapters.`in`.http.profile.UserProfileResponse
@@ -49,7 +49,7 @@ class ProfileFlowTest {
         val error = assertThrows<ProfileHttpException> { controller(MemoryProfiles()).get(token("logto-1")) }
         val response = ProfileValidationAdvice().profileError(error)
         assertEquals(404, response.statusCode.value())
-        assertEquals(ProfileErrorResponse("Profile not found"), response.body)
+        assertEquals(ErrorResponse("profile.not_found", "Profile not found"), response.body)
     }
 
     @Test
@@ -101,7 +101,7 @@ class ProfileFlowTest {
         assertEquals(422, invalidGender.status.value())
         assertEquals(422, invalidWeight.status.value())
         assertEquals(422, invalidStrength.status.value())
-        assertEquals(ProfileErrorResponse("Gender must be male or female"), ProfileValidationAdvice().profileError(invalidGender).body)
+        assertEquals(ErrorResponse("profile.gender.invalid", "Gender must be male or female"), ProfileValidationAdvice().profileError(invalidGender).body)
         assertEquals(404, assertThrows<ProfileHttpException> { controller.get(jwt) }.status.value())
         assertEquals(0, profiles.entries.size)
     }

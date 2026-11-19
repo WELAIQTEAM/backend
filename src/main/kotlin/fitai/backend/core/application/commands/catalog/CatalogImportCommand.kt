@@ -46,7 +46,3 @@ data class ExerciseMuscleImport(
 )
 
 data class CatalogImportResult(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val created: Int, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val updated: Int)
-
-class CatalogRuleViolation(message: String) : RuntimeException(message)
-
-class CatalogConflict(message: String) : RuntimeException(message)

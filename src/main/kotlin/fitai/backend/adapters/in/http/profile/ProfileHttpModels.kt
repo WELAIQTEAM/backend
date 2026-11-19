@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 typealias UserProfileResponse = fitai.backend.adapters.`in`.profile.UserProfileResponse
 typealias SaveProfileResponse = fitai.backend.adapters.`in`.profile.SaveProfileResponse
-typealias ProfileErrorResponse = fitai.backend.adapters.`in`.profile.ProfileErrorResponse
 
 data class SaveProfileRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val gender: String,
