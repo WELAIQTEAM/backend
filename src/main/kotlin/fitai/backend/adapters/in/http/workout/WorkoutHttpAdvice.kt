@@ -2,6 +2,7 @@ package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.config.HttpRequestLogFilter
+import fitai.backend.adapters.`in`.http.workouthistory.WorkoutHistoryController
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
-@RestControllerAdvice(assignableTypes = [WorkoutController::class])
+@RestControllerAdvice(assignableTypes = [WorkoutController::class, WorkoutHistoryController::class])
 class WorkoutHttpAdvice {
     @ExceptionHandler(WorkoutHttpException::class)
     fun domainFailure(exception: WorkoutHttpException, request: HttpServletRequest): ResponseEntity<WorkoutErrorResponse> {

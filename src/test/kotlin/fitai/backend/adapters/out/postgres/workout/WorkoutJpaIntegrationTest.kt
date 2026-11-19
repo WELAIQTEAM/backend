@@ -406,6 +406,8 @@ class WorkoutJpaIntegrationTest {
             "insert into exercises(id, category_id, name, measurement_type) values (?, ?, 'Press', 'reps_weight')",
             exerciseId, 919_002,
         )
+        jdbc.update("insert into muscles(id, name) values (919002, 'Chest')")
+        jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919002, 'overview', 75)", exerciseId)
 
         val workoutId = createWorkout.create(CreateWorkoutCommand(
             userId, "Strength", LocalDate.of(2025, 1, 1),
@@ -432,12 +434,50 @@ class WorkoutJpaIntegrationTest {
         commands.finish(FinishWorkoutCommand(userId, workoutId)).getOrThrow()
         assertEquals("finished", reads.findById(userId, workoutId)!!.summary.status)
         val savedSet = reads.findById(userId, workoutId)!!.executions.single().sets.single()
+        val started = reads.findById(userId, workoutId)!!.summary.startedAt!!.toEpochMilli()
+        mvc.perform(get("/api/v1/workout-history").with(jwt().jwt { it.subject(userId) })
+            .param("started_from_ms", started.toString()).param("started_to_ms", (started + 1).toString()))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].id").value(workoutId.toString()))
+            .andExpect(jsonPath("$[0].exercises[0].name").value("Press"))
+            .andExpect(jsonPath("$[0].exercises[0].muscles[0].muscle_id").value(919002))
+            .andExpect(jsonPath("$[0].exercises[0].muscles[0].profile_kind").value("overview"))
+            .andExpect(jsonPath("$[0].exercises[0].muscles[0].display_percentage").value(75))
+            .andExpect(jsonPath("$[0].exercises[0].sets[0].weight_kg").value(50))
+            .andExpect(jsonPath("$[0].exercises[0].sets[0].reps").value(8))
         assertEquals(setId, savedSet.id)
         assertEquals(Instant.ofEpochMilli(1000), savedSet.startedAt)
         assertEquals(Instant.ofEpochMilli(2000), savedSet.finishedAt)
         val restoredSet = workouts.findForUpdate(userId, workoutId)!!.exerciseExecutions.single().sets.single()
         assertEquals(savedSet.startedAt, restoredSet.startedAt)
         assertEquals(savedSet.finishedAt, restoredSet.finishedAt)
+    }
+
+    @Test
+    fun `history filters by start time and owner before paginating`() {
+        val userId = "history-${UUID.randomUUID()}"
+        val other = "history-${UUID.randomUUID()}"
+        listOf(userId, other).forEach { jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", it) }
+        fun workout(owner: String, title: String, start: String, finished: String?) {
+            jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at, finished_at) values (?, ?, ?, '2020-01-01', ?::timestamptz, ?::timestamptz)", UUID.randomUUID(), owner, title, start, finished)
+        }
+        workout(userId, "First", "2025-01-01T00:00:00Z", "2025-01-01T01:00:00Z")
+        workout(userId, "Second", "2025-01-02T00:00:00Z", "2025-01-02T01:00:00Z")
+        workout(userId, "End", "2025-01-03T00:00:00Z", "2025-01-03T01:00:00Z")
+        workout(userId, "After", "2025-01-03T00:00:00.001Z", "2025-01-03T01:00:00Z")
+        workout(userId, "Active", "2025-01-02T00:00:00Z", null)
+        workout(other, "Other", "2025-01-02T00:00:00Z", "2025-01-02T01:00:00Z")
+        fun request() = get("/api/v1/workout-history").with(jwt().jwt { it.subject(userId) })
+            .param("started_from_ms", "1735689600000").param("started_to_ms", "1735862400000")
+        mvc.perform(request()).andExpect(status().isOk).andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].title").value("End")).andExpect(jsonPath("$[2].title").value("First"))
+        mvc.perform(request().param("limit", "1").param("offset", "1"))
+            .andExpect(status().isOk).andExpect(jsonPath("$[0].title").value("Second"))
+        mvc.perform(request().param("limit", "101")).andExpect(status().isUnprocessableContent)
+        mvc.perform(request().param("offset", "-1")).andExpect(status().isUnprocessableContent)
+        mvc.perform(get("/api/v1/workout-history").with(jwt().jwt { it.subject(userId) })
+            .param("started_from_ms", "1735862400000").param("started_to_ms", "1735689600000"))
+            .andExpect(status().isUnprocessableContent)
     }
 
     @Test
