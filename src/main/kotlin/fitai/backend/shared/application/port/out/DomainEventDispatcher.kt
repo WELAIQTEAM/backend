@@ -2,7 +2,7 @@ package fitai.backend.shared.application.port.out
 
 import fitai.backend.shared.domain.DomainEvent
 
-/** Internal event delivery after successful commit. Delivery guarantees belong to the adapter. */
+/** Persist pending events in the caller's transaction alongside the aggregate. */
 fun interface DomainEventDispatcher {
     fun dispatch(events: List<DomainEvent>)
 }

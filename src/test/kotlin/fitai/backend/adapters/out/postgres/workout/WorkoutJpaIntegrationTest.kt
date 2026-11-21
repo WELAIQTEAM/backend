@@ -49,7 +49,58 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var em: EntityManager
     @Autowired lateinit var commands: WorkoutCommandHandler
     @Autowired lateinit var createWorkout: CreateWorkoutCommandHandler
+    @Autowired lateinit var rebuildProgress: fitai.backend.core.application.commands.progress.RebuildWorkoutProgressHandler
+    @Autowired lateinit var outboxProcessor: fitai.backend.adapters.out.postgres.outbox.OutboxProcessor
     @Autowired lateinit var mvc: MockMvc
+
+    @Test
+    fun `rebuild progress replaces both projections after a correction`() {
+        val user = "progress-${UUID.randomUUID()}"
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        jdbc.update("insert into exercise_categories(id, name) values (919095, 'Progress test')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919095, 'Test', 'reps_weight')", exercise)
+        val start = Instant.parse("2025-01-01T10:00:00Z")
+        val workout = Workout.startUnplanned(user, "Workout", start).getOrThrow()
+        val execution = workout.selectExercise(exercise).getOrThrow()
+        val setId = workout.recordSet(execution,
+            SetValues(SetOutcome.PERFORMED, reps = 8, weightKg = BigDecimal("50")), MeasurementType.REPS_WEIGHT).getOrThrow()
+        workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
+        workouts.save(workout)
+        val command = fitai.backend.core.application.commands.progress.RebuildWorkoutProgressCommand(user, workout.id)
+        rebuildProgress.handle(command)
+        rebuildProgress.handle(command)
+        assertEquals(1, jdbc.queryForObject("select count(*) from progress_exercise_sets where workout_id = ?", Int::class.java, workout.id))
+        assertEquals(0, BigDecimal("400").compareTo(jdbc.queryForObject(
+            "select lifted_volume_kg from progress_exercise_workouts where workout_id = ?", BigDecimal::class.java, workout.id)))
+
+        val corrected = workouts.findForUpdate(user, workout.id)!!
+        corrected.updateSet(setId, SetValues(SetOutcome.PERFORMED, reps = 5, weightKg = BigDecimal("60")), MeasurementType.REPS_WEIGHT).getOrThrow()
+        workouts.save(corrected)
+        rebuildProgress.handle(command)
+        assertEquals(1, jdbc.queryForObject("select count(*) from progress_exercise_sets where workout_id = ?", Int::class.java, workout.id))
+        assertEquals(0, BigDecimal("60").compareTo(jdbc.queryForObject(
+            "select metric_value from progress_exercise_sets where set_id = ?", BigDecimal::class.java, setId)))
+        assertEquals(0, BigDecimal("300").compareTo(jdbc.queryForObject(
+            "select lifted_volume_kg from progress_exercise_workouts where workout_id = ?", BigDecimal::class.java, workout.id)))
+    }
+
+    @Test
+    fun `finishing a workout persists an outbox event and processing updates progress`() {
+        val user = "progress-event-${UUID.randomUUID()}"
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        jdbc.update("insert into exercise_categories(id, name) values (919099, 'Progress events')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919099, 'Test', 'reps')", exercise)
+        val workoutId = createWorkout.create(CreateWorkoutCommand(user, "Workout", startNow = true)).getOrThrow()
+        val planned = commands.addExercise(AddWorkoutExerciseCommand(user, workoutId, exercise)).getOrThrow()
+        commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(user, workoutId, planned, null, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
+        commands.finish(FinishWorkoutCommand(user, workoutId, false, emptyList(), emptyList())).getOrThrow()
+        val eventId = jdbc.queryForObject("select id from outbox_messages where payload ->> 'workout_id' = ?", UUID::class.java, workoutId.toString())!!
+        outboxProcessor.process(eventId)
+        assertEquals(1, jdbc.queryForObject("select count(*) from progress_exercise_sets where workout_id = ?", Int::class.java, workoutId))
+        assertNotNull(jdbc.queryForObject("select processed_at from outbox_messages where id = ?", java.sql.Timestamp::class.java, eventId))
+    }
 
     @Test
     fun `add exercise and record extra sets through HTTP`() {
@@ -557,7 +608,7 @@ class WorkoutJpaIntegrationTest {
         val removable = Workout.schedule(userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()
         removable.replacePlan(listOf(PlannedExerciseDraft(
             exerciseId, MeasurementType.REPS_WEIGHT,
-            sets = listOf(PlannedSetDraft(minReps = 1, maxReps = 1)),
+            sets = listOf(PlannedSetDraft(minReps = 1, maxReps = 1, targetWeightKg = BigDecimal.ONE)),
         ))).getOrThrow()
         workouts.save(removable)
         em.flush()

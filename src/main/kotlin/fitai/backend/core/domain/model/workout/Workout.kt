@@ -12,6 +12,8 @@ import kotlinx.collections.immutable.toPersistentList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import fitai.backend.core.domain.model.workout.events.WorkoutCompleted
+import fitai.backend.core.domain.model.workout.events.WorkoutResultsChanged
 import java.util.*
 
 /** All plan and execution changes go through this root. Catalog existence is checked by the caller. */
@@ -285,6 +287,7 @@ class Workout private constructor(
         }
         val updated = (result as Success).value
         replaceExecution(execution.withUpdatedSet(updated, finishedAt != null))
+        if (finishedAt != null) raise(WorkoutResultsChanged(userId, id))
         return Success(Unit)
     }
 
@@ -317,6 +320,7 @@ class Workout private constructor(
 
         execution.applyCompletion(preview)
         finishedAt = finished
+        raise(WorkoutCompleted(userId, id))
         return Success(Unit)
     }
 
@@ -330,6 +334,7 @@ class Workout private constructor(
         }
 
         finishedAt = corrected
+        raise(WorkoutResultsChanged(userId, id))
         return Success(Unit)
     }
 
@@ -376,6 +381,7 @@ class Workout private constructor(
             if (set.outcome == SetOutcome.PERFORMED) position++
         }
         replaceExecution(corrected.copy(sets = results.toList()))
+        raise(WorkoutResultsChanged(userId, id))
         return Success(Unit)
     }
 

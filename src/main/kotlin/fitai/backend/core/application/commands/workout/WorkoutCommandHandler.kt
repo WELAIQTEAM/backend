@@ -7,6 +7,7 @@ import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import fitai.backend.core.ports.workout.WorkoutRepository
 import fitai.backend.shared.domain.DomainError
 import fitai.backend.shared.domain.DomainResult
+import fitai.backend.shared.application.port.out.DomainEventDispatcher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -19,6 +20,7 @@ class WorkoutCommandHandler(
     private val profiles: ProfileRepository,
     private val exercises: WorkoutExerciseCatalog,
     private val clock: Clock,
+    private val domainEventDispatcher: DomainEventDispatcher,
 ) {
 
     fun updateMetadata(command: UpdateWorkoutMetadataCommand): DomainResult<Unit> =
@@ -145,7 +147,11 @@ class WorkoutCommandHandler(
         val workout = workouts.findForUpdate(userId, workoutId)
             ?: return failure("not_found", "Workout was not found")
         val result = operation(workout)
-        if (result is DomainResult.Success) workouts.save(workout)
+        if (result is DomainResult.Success) {
+            workouts.save(workout)
+            domainEventDispatcher.dispatch(workout.domainEvents)
+            workout.clearDomainEvents()
+        }
         return result
     }
 
