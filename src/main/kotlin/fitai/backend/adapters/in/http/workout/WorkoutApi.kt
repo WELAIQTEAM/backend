@@ -22,7 +22,7 @@ import java.util.UUID
 interface WorkoutApi {
     @Operation(summary = "List workouts")
     @ApiResponses(value = [
-        ApiResponse(responseCode = "200", description = "Workouts", content = [Content(array = ArraySchema(schema = Schema(implementation = WorkoutSummaryResponse::class)))]),
+        ApiResponse(responseCode = "200", description = "Workouts", content = [Content(array = ArraySchema(schema = Schema(implementation = WorkoutResponse::class)))]),
         ApiResponse(responseCode = "422", description = "Invalid query", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping
@@ -34,7 +34,7 @@ interface WorkoutApi {
         @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
-    ): ResponseEntity<List<WorkoutSummaryResponse>>
+    ): ResponseEntity<List<WorkoutResponse>>
 
     @Operation(summary = "Create a scheduled workout or start one now")
     @ApiResponses(value = [

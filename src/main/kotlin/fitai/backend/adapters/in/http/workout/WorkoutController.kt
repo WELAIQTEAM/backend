@@ -22,7 +22,7 @@ class WorkoutController(
 ) : WorkoutApi {
     override fun list(
         jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
-    ): ResponseEntity<List<WorkoutSummaryResponse>> {
+    ): ResponseEntity<List<WorkoutResponse>> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
@@ -34,7 +34,7 @@ class WorkoutController(
 
         return listWorkouts.handle(query)
             .fold(
-                onSuccess = { ResponseEntity.ok(it.map { workout -> workout.toListHttp() }) },
+                onSuccess = { ResponseEntity.ok(it.map(WorkoutDetail::toHttp)) },
                 onFailure = { throw WorkoutHttpException(it) },
             )
     }

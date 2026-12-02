@@ -387,10 +387,16 @@ class WorkoutJpaIntegrationTest {
         checkPlanned("/api/v1/workouts/$workoutId")
         checkPlanned("/api/v1/workouts/$workoutId/start", start = true)
         commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(userId, workoutId, reads.findById(userId, workoutId)!!.plan.first().id, replacementId, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
-        mvc.perform(get("/api/v1/workouts/$workoutId").with(jwt().jwt { it.subject(userId) }))
+        val detail = mvc.perform(get("/api/v1/workouts/$workoutId").with(jwt().jwt { it.subject(userId) }))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.exercises.length()").value(2))
             .andExpect(jsonPath("$.exercises[1].id").value(replacementId.toString()))
+            .andReturn().response.contentAsString
+        val list = mvc.perform(get("/api/v1/workouts").with(jwt().jwt { it.subject(userId) }))
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+        assertEquals(mapper.readTree(detail), mapper.readTree(list).single())
     }
 
     @Test
