@@ -3,7 +3,8 @@ package fitai.backend.core.application.commands.workout
 import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
 import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import fitai.backend.core.domain.model.workout.Workout
-import fitai.backend.core.ports.profile.ProfileRepository
+import fitai.backend.core.ports.program.ProgramRepository
+import fitai.backend.core.domain.model.program.*
 import fitai.backend.core.ports.workout.WorkoutRepository
 import fitai.backend.shared.domain.DomainResult
 import fitai.backend.shared.domain.fold
@@ -15,6 +16,7 @@ import java.util.*
 
 data class CreateWorkoutCommand(
     val userId: String,
+    val programId: UUID,
     val title: String,
     val scheduledDate: LocalDate? = null,
     val startNow: Boolean = false,
@@ -23,7 +25,7 @@ data class CreateWorkoutCommand(
 
 @Service
 class CreateWorkoutCommandHandler(
-    private val profilesRepository: ProfileRepository,
+    private val programRepository: ProgramRepository,
     private val workoutRepository: WorkoutRepository,
     private val clock: Clock,
     private val exerciseCatalog: WorkoutExerciseCatalog,
@@ -31,14 +33,22 @@ class CreateWorkoutCommandHandler(
 
     @Transactional
     fun create(command: CreateWorkoutCommand): DomainResult<UUID> {
-        if (profilesRepository.findById(command.userId) == null) return DomainResult.failure(
+        if (!programRepository.lockOwner(command.userId)) return DomainResult.failure(
             "profile.required",
             "Create your profile before using workouts"
         )
         if ((command.scheduledDate != null) == command.startNow) {
             return DomainResult.failure("date_or_start.invalid", "Choose scheduledDate or startNow")
         }
+        val program = programRepository.find(command.userId, command.programId) ?: return missingProgram()
+        if (program.closedAt != null) return programConflict("Program is closed")
+        val now = clock.instant()
+        val today = now.atZone(clock.zone).toLocalDate()
+        val dateCheck = program.checkDate(command.scheduledDate ?: today)
+        if (dateCheck is DomainResult.Failure) return dateCheck
         if (command.startNow) {
+            val startCheck = program.checkStart(today)
+            if (startCheck is DomainResult.Failure) return startCheck
             val current = workoutRepository.findInProgress(command.userId)
             if (current != null) return activeWorkoutFailure(current.id)
         }
@@ -48,9 +58,9 @@ class CreateWorkoutCommandHandler(
             PlannedExerciseDraft(item.exerciseId, type, item.notes, item.sets, item.restSeconds)
         }
         val result = if (command.startNow) {
-            Workout.startUnplanned(command.userId, command.title, clock.instant(), exercises = drafts)
+            Workout.startUnplanned(command.programId, command.userId, command.title, now, exercises = drafts)
         } else {
-            Workout.schedule(command.userId, command.title, command.scheduledDate!!, exercises = drafts)
+            Workout.schedule(command.programId, command.userId, command.title, command.scheduledDate!!, exercises = drafts)
         }
 
         return result.fold(

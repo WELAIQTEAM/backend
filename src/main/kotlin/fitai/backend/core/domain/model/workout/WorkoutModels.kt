@@ -5,7 +5,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
-enum class WorkoutStatus { SCHEDULED, IN_PROGRESS, FINISHED }
+enum class WorkoutStatus { SCHEDULED, IN_PROGRESS, FINISHED, SKIPPED }
 enum class ExerciseOutcome { PENDING, PERFORMED, SKIPPED }
 enum class SetOutcome { PERFORMED, SKIPPED }
 enum class SetKind { WORKING, WARMUP }

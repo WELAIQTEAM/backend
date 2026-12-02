@@ -15,7 +15,7 @@ class WorkoutReplacePlannedExerciseTest {
     private val original = UUID.randomUUID()
     private val replacement = UUID.randomUUID()
 
-    private fun workout(count: Int = 1): Workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow().also {
+    private fun workout(count: Int = 1): Workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow().also {
         it.replacePlan(List(count) { PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
     }
 

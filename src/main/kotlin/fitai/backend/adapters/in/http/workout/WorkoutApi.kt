@@ -28,18 +28,20 @@ interface WorkoutApi {
     @GetMapping
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
-        @Parameter(description = "Filter by one or more statuses: scheduled, in_progress, finished. Repeat the parameter for multiple statuses; omit for all.", example = "scheduled")
+        @Parameter(description = "Filter by one or more statuses: scheduled, in_progress, finished, skipped. Repeat the parameter for multiple statuses; omit for all.", example = "scheduled")
         @RequestParam(name = "status", required = false) status: List<String>?,
         @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
         @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
-    ): ResponseEntity<List<WorkoutResponse>>
+        @RequestParam(name = "program_id", required = false) programId: UUID?,
+    ): ResponseEntity<List<WorkoutSummaryResponse>>
 
     @Operation(summary = "Create a scheduled workout or start one now")
     @ApiResponses(value = [
+        ApiResponse(responseCode = "404", description = "Program or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Profile required or another workout is in progress", content = [Content(
+        ApiResponse(responseCode = "409", description = "Program state, missing profile or another workout in progress", content = [Content(
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(name = "Active workout", value = """{"code":"workout.already_in_progress","detail":"Finish the current workout before starting another one","meta":{"workoutId":"a5b3e6d8-50c5-4a77-85af-0c8b59d8012c"}}""")],
         )]),

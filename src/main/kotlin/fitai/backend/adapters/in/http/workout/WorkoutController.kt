@@ -21,11 +21,12 @@ class WorkoutController(
     private val changeExerciseRestHandler: ChangeExerciseRestHandler,
 ) : WorkoutApi {
     override fun list(
-        jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int,
-    ): ResponseEntity<List<WorkoutResponse>> {
+        jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int, programId: UUID?,
+    ): ResponseEntity<List<WorkoutSummaryResponse>> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
+            programId = programId,
             scheduledFrom = scheduledFrom?.let(::parseWorkoutDate),
             scheduledTo = scheduledTo?.let(::parseWorkoutDate),
             limit = limit,
@@ -44,6 +45,7 @@ class WorkoutController(
 
         val command = CreateWorkoutCommand(
             userId = userId,
+            programId = body.programId,
             title = body.title,
             scheduledDate = body.scheduledDate?.let(::parseWorkoutDate),
             startNow = body.startNow,

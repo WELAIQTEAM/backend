@@ -16,7 +16,7 @@ class WorkoutRestTest {
             PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS, restSeconds = 90),
             PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS),
         )
-        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1), exercises = drafts).getOrThrow()
+        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1), exercises = drafts).getOrThrow()
         val ids = workout.plannedExercises.map { it.id }
         workout.createSuperset(ids).getOrThrow()
         workout.changeExerciseRest(ids[0], 30).getOrThrow()
@@ -34,12 +34,12 @@ class WorkoutRestTest {
     }
 
     @Test fun `rest can be set on an exercise added during a workout`() {
-        val workout = Workout.startUnplanned("user", "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         val id = workout.addExercise(UUID.randomUUID()).getOrThrow()
         assertEquals(0, workout.plannedExercises.single().restSeconds)
         workout.changeExerciseRest(id, 45).getOrThrow()
         assertEquals(45, workout.plannedExercises.single().restSeconds)
         assertTrue(workout.changeExerciseRest(UUID.randomUUID(), 10) is DomainResult.Failure)
-        assertTrue(Workout.schedule("user", "Workout", LocalDate.now(), exercises = listOf(PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS, restSeconds = -1))) is DomainResult.Failure)
+        assertTrue(Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.now(), exercises = listOf(PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS, restSeconds = -1))) is DomainResult.Failure)
     }
 }

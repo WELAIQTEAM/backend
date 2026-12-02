@@ -12,6 +12,7 @@ import kotlinx.collections.immutable.toPersistentList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import fitai.backend.core.domain.model.workout.events.WorkoutStatusChanged
 import fitai.backend.core.domain.model.workout.events.WorkoutCompleted
 import fitai.backend.core.domain.model.workout.events.WorkoutResultsChanged
 import java.util.*
@@ -20,6 +21,7 @@ import java.util.*
 class Workout private constructor(
     id: UUID,
     val userId: String,
+    val programId: UUID,
     title: String,
     scheduledDate: LocalDate?,
     startedAt: Instant?,
@@ -44,18 +46,19 @@ class Workout private constructor(
 
     val plannedExercises: ImmutableList<PlannedExercise> get() = plan.exercises
     val exerciseExecutions: ImmutableList<ExerciseExecution> get() = actual
+    var skippedAt: Instant? = null
+        private set
+
     val status: WorkoutStatus
         get() = when {
+            skippedAt != null -> WorkoutStatus.SKIPPED
             finishedAt != null -> WorkoutStatus.FINISHED
             startedAt != null -> WorkoutStatus.IN_PROGRESS
             else -> WorkoutStatus.SCHEDULED
         }
 
     fun canDelete(): Boolean {
-        return startedAt == null ||
-                (plan.exercises.isEmpty() && finishedAt == null && actual.none { execution ->
-                    execution.sets.any { it.outcome == SetOutcome.PERFORMED }
-                })
+        return status == WorkoutStatus.SCHEDULED
     }
 
     fun changeMetadata(title: String, scheduledDate: LocalDate, notes: String?): DomainResult<Unit> {
@@ -186,7 +189,9 @@ class Workout private constructor(
             return fail("already.started", "Workout has already started")
         }
         val normalized = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
+        if (skippedAt != null) return fail("not_running", "Skipped workout cannot start")
         startedAt = normalized
+        raise(WorkoutStatusChanged(userId, programId, id, WorkoutStatus.SCHEDULED, WorkoutStatus.IN_PROGRESS, normalized))
         return Success(Unit)
     }
 
@@ -320,6 +325,7 @@ class Workout private constructor(
 
         execution.applyCompletion(preview)
         finishedAt = finished
+        raise(WorkoutStatusChanged(userId, programId, id, WorkoutStatus.IN_PROGRESS, WorkoutStatus.FINISHED, finished))
         raise(WorkoutCompleted(userId, id))
         return Success(Unit)
     }
@@ -443,6 +449,8 @@ class Workout private constructor(
     companion object {
         /** Reconstitutes one persisted aggregate. A corrupt graph is rejected before it can be changed. */
         internal fun restore(
+            programId: UUID,
+            skippedAt: Instant?,
             id: UUID,
             userId: String,
             title: String,
@@ -454,7 +462,7 @@ class Workout private constructor(
             exerciseExecutions: List<ExerciseExecution>,
             supersets: Map<UUID, List<UUID>> = emptyMap(),
         ): DomainResult<Workout> {
-            val created = create(id, userId, title, scheduledDate, startedAt)
+            val created = create(id, programId, userId, title, scheduledDate, startedAt)
             if (created is DomainResult.Failure) return created
             val workout = (created as Success).value
             val finish = finishedAt?.let(::normalize)
@@ -501,6 +509,7 @@ class Workout private constructor(
                             execution.sets.mapNotNull { it.position }.size
                 }
             ) return fail("stored_graph.invalid", "Invalid stored workout graph")
+            workout.skippedAt = skippedAt
             workout.notes = notes
             workout.finishedAt = finish
             var restoredPlan = WorkoutPlan(plannedExercises.sortedBy { it.position })
@@ -516,25 +525,28 @@ class Workout private constructor(
         }
 
         fun schedule(
+            programId: UUID,
             userId: String,
             title: String,
             scheduledDate: LocalDate,
             id: UUID = UUID.randomUUID(),
             exercises: List<PlannedExerciseDraft> = emptyList(),
         ): DomainResult<Workout> =
-            create(id, userId, title, scheduledDate, null, exercises)
+            create(id, programId, userId, title, scheduledDate, null, exercises)
 
         fun startUnplanned(
+            programId: UUID,
             userId: String,
             title: String,
             at: Instant,
             id: UUID = UUID.randomUUID(),
             exercises: List<PlannedExerciseDraft> = emptyList(),
         ): DomainResult<Workout> =
-            create(id, userId, title, null, at, exercises)
+            create(id, programId, userId, title, at.atZone(java.time.ZoneOffset.UTC).toLocalDate(), at, exercises)
 
         private fun create(
             id: UUID,
+            programId: UUID,
             userId: String,
             title: String,
             date: LocalDate?,
@@ -557,7 +569,7 @@ class Workout private constructor(
                 is Success -> result.value
                 is DomainResult.Failure -> return result
             }
-            return Success(Workout(id, userId, normalizedTitle, date, start).also { it.plan = plan })
+            return Success(Workout(id, userId, programId, normalizedTitle, date, start).also { it.plan = plan })
         }
 
         private fun normalize(at: Instant): Instant? =

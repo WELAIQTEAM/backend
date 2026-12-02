@@ -16,6 +16,7 @@ abstract class BaseWorkoutChangeHandler(
         if (profilesRepository.findById(userId) == null) return failure("workout.profile.required", "Create your profile before using workouts")
         val workout = workoutsRepository.findForUpdate(userId, workoutId)
             ?: return failure("workout.not_found", "Workout was not found")
+        if (workout.skippedAt != null) return fitai.backend.core.domain.model.program.programConflict("Skipped workout is closed")
         val result = operation(workout)
         if (result is DomainResult.Success) {
             workoutsRepository.save(workout)

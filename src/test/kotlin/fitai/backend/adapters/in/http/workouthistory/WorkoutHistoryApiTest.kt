@@ -62,7 +62,7 @@ class WorkoutHistoryApiTest {
     fun `response includes exercise muscles in snake case`() {
         val exerciseId = UUID.randomUUID()
         val workout = WorkoutDetail(
-            WorkoutSummary(UUID.randomUUID(), "Workout", null, Instant.ofEpochMilli(1000), Instant.ofEpochMilli(1500), null),
+            WorkoutSummary(UUID.randomUUID(), "Workout", null, Instant.ofEpochMilli(1000), Instant.ofEpochMilli(1500), null, UUID.randomUUID()),
             emptyList(), listOf(ExerciseExecutionDetail(UUID.randomUUID(), null, exerciseId, "performed", 0, null, emptyList())),
             listOf(ExerciseDetailView(exerciseId, "Press", 1, "reps", null, null, null, null, null, null,
                 listOf(ExerciseMuscleView(7, "overview", BigDecimal("75"))))),

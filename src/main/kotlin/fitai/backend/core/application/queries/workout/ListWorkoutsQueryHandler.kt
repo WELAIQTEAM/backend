@@ -9,7 +9,7 @@ class ListWorkoutsQueryHandler(
     private val catalog: CatalogReadRepository,
 ) {
     fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutDetail>> {
-        if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished") })) {
+        if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished", "skipped") })) {
             return DomainResult.failure("workout.status.invalid", "Invalid workout status")
         }
         if (query.limit !in 1..100) {
@@ -25,6 +25,7 @@ class ListWorkoutsQueryHandler(
             query.scheduledTo,
             query.limit,
             query.offset,
+            query.programId,
         )
         val idsByWorkout = workouts.map { workout ->
             (workout.plan.map { it.exerciseId } + workout.executions.mapNotNull { it.actualExerciseId }).distinct()

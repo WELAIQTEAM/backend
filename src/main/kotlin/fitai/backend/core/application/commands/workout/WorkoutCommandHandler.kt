@@ -2,7 +2,6 @@ package fitai.backend.core.application.commands.workout
 
 import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
 import fitai.backend.core.domain.model.workout.Workout
-import fitai.backend.core.ports.profile.ProfileRepository
 import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import fitai.backend.core.ports.workout.WorkoutRepository
 import fitai.backend.shared.domain.DomainError
@@ -10,6 +9,12 @@ import fitai.backend.shared.domain.DomainResult
 import fitai.backend.shared.application.port.out.DomainEventDispatcher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import fitai.backend.core.domain.model.program.*
+import fitai.backend.core.ports.program.ProgramRepository
+import fitai.backend.core.application.commands.program.ProgramClosure
+import fitai.backend.core.domain.model.workout.events.WorkoutStatusChanged
+import org.springframework.context.ApplicationEventPublisher
+import java.time.LocalDate
 import java.time.Clock
 import java.util.*
 
@@ -17,7 +22,9 @@ import java.util.*
 @Transactional
 class WorkoutCommandHandler(
     private val workouts: WorkoutRepository,
-    private val profiles: ProfileRepository,
+    private val programRepository: ProgramRepository,
+    private val programClosure: ProgramClosure,
+    private val events: ApplicationEventPublisher,
     private val exercises: WorkoutExerciseCatalog,
     private val clock: Clock,
     private val domainEventDispatcher: DomainEventDispatcher,
@@ -25,6 +32,9 @@ class WorkoutCommandHandler(
 
     fun updateMetadata(command: UpdateWorkoutMetadataCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) {
+            val program = programRepository.find(command.userId, it.programId) ?: return@change missingProgram()
+            val check = program.checkDate(command.scheduledDate)
+            if (check is DomainResult.Failure) return@change check
             it.changeMetadata(command.title, command.scheduledDate, command.notes)
         }
 
@@ -53,17 +63,25 @@ class WorkoutCommandHandler(
 
     fun start(command: WorkoutByIdCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { workout ->
+            val program = programRepository.find(command.userId, workout.programId) ?: return@change missingProgram()
+            val check = program.checkStart(LocalDate.now(clock))
+            if (check is DomainResult.Failure) return@change check
             val current = workouts.findInProgress(command.userId)
             if (current != null && current.id != workout.id) return@change activeWorkoutFailure(current.id)
             workout.start(clock.instant())
         }
 
     fun delete(command: WorkoutByIdCommand): DomainResult<Unit> {
-        if (profiles.findById(command.userId) == null) return failure("profile.required", "Create your profile before using workouts")
+        if (!programRepository.lockOwner(command.userId)) return failure("profile.required", "Create your profile before using workouts")
         val workout = workouts.findForUpdate(command.userId, command.workoutId)
             ?: return failure("not_found", "Workout was not found")
-        if (!workout.canDelete()) return failure("delete.forbidden", "Started workout cannot be deleted")
+        if (!workout.canDelete()) return failure("delete.forbidden", "Only a scheduled workout can be deleted")
+        val program = programRepository.find(command.userId, workout.programId) ?: return missingProgram()
+        if (program.activatedAt != null && programRepository.counts(program.id).total <= 1) {
+            return programConflict("An activated program must retain at least one workout")
+        }
         workouts.delete(workout)
+        programClosure.closeIfComplete(program, clock.instant())
         return DomainResult.Success(Unit)
     }
 
@@ -143,13 +161,15 @@ class WorkoutCommandHandler(
         }
 
     private fun <T> change(userId: String, workoutId: UUID, operation: (Workout) -> DomainResult<T>): DomainResult<T> {
-        if (profiles.findById(userId) == null) return failure("profile.required", "Create your profile before using workouts")
+        if (!programRepository.lockOwner(userId)) return failure("profile.required", "Create your profile before using workouts")
         val workout = workouts.findForUpdate(userId, workoutId)
             ?: return failure("not_found", "Workout was not found")
+        if (workout.skippedAt != null) return programConflict("Skipped workout is closed")
         val result = operation(workout)
         if (result is DomainResult.Success) {
             workouts.save(workout)
-            domainEventDispatcher.dispatch(workout.domainEvents)
+            workout.domainEvents.filterIsInstance<WorkoutStatusChanged>().forEach(events::publishEvent)
+            domainEventDispatcher.dispatch(workout.domainEvents.filterNot { it is WorkoutStatusChanged })
             workout.clearDomainEvents()
         }
         return result

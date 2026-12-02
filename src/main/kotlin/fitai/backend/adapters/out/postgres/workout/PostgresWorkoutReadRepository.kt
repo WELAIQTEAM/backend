@@ -34,12 +34,15 @@ class PostgresWorkoutReadRepository(
         scheduledTo: LocalDate?,
         limit: Int,
         offset: Int,
+        programId: UUID?,
     ): List<WorkoutDetail> {
         val where = mutableListOf("w.userId = :userId")
+        if (programId != null) where += "w.programId = :programId"
         if (status != null) {
             val predicates = status.distinct().map { value ->
                 when (value) {
-                    "scheduled" -> "w.startedAt is null"
+                    "scheduled" -> "(w.startedAt is null and w.skippedAt is null)"
+                    "skipped" -> "w.skippedAt is not null"
                     "in_progress" -> "w.startedAt is not null and w.finishedAt is null"
                     "finished" -> "w.finishedAt is not null"
                     else -> error("Invalid workout status: $value")
@@ -56,6 +59,7 @@ class PostgresWorkoutReadRepository(
                 "w.startedAt desc, w.id",
             WorkoutJpaEntity::class.java,
         ).setParameter("userId", userId)
+        if (programId != null) query.setParameter("programId", programId)
         if (scheduledFrom != null) query.setParameter("scheduledFrom", scheduledFrom)
         if (scheduledTo != null) query.setParameter("scheduledTo", scheduledTo)
         return query.setFirstResult(offset).setMaxResults(limit).resultList.map { it.toDetail() }

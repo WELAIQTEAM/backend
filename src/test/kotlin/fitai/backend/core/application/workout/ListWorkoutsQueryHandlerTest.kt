@@ -39,7 +39,7 @@ class ListWorkoutsQueryHandlerTest {
         val actualId = UUID.randomUUID()
         val muscle = ExerciseMuscleView(1, "primary", BigDecimal("100"))
         fun exercise(id: UUID) = ExerciseDetailView(id, "Exercise", 1, "reps", null, null, null, null, null, null, listOf(muscle))
-        val summary = WorkoutSummary(UUID.randomUUID(), "Workout", null, null, null, null)
+        val summary = WorkoutSummary(UUID.randomUUID(), "Workout", null, null, null, null, UUID.randomUUID())
         val workout = WorkoutDetail(summary,
             listOf(PlannedExerciseDetail(UUID.randomUUID(), plannedId, 0, null, emptyList())),
             listOf(ExerciseExecutionDetail(UUID.randomUUID(), null, actualId, "performed", 0, null, emptyList())))

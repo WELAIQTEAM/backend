@@ -73,8 +73,8 @@ class OpenApiNamingTest {
     }
 
     @Test
-    fun `MCP workout list response contains exercises without plan or executions`() {
-        val response = WorkoutSummaryResponse(UUID.randomUUID(), "Training", null, null, null, null, "scheduled", emptyList())
+    fun `workout list response contains exercises without plan or executions`() {
+        val response = WorkoutSummaryResponse(UUID.randomUUID(), UUID.randomUUID(), "Training", null, null, null, null, "scheduled", emptyList())
         for (json in listOf(mapper.readTree(mapper.writeValueAsString(response)), mapper.readTree(JsonHelper().toJson(response)))) {
             assertTrue(json.has("exercises"))
             assertFalse(json.has("plan"))
@@ -90,7 +90,7 @@ class OpenApiNamingTest {
 
         val id = UUID.randomUUID()
         val workout = WorkoutResponse(
-            id, "Training", null, 0, null, null, "in_progress",
+            UUID.randomUUID(), id, "Training", null, 0, null, null, "in_progress",
             listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", 0, 10, null, null, null)))),
             emptyList(),
             emptyList(),

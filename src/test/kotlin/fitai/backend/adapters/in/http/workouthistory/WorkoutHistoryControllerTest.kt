@@ -29,7 +29,7 @@ class WorkoutHistoryControllerTest {
         val actualMuscle = ExerciseMuscleView(7, "primary", BigDecimal("75"))
         val plannedMuscle = ExerciseMuscleView(8, "secondary", BigDecimal("25"))
         fun exercise(id: UUID, name: String, muscle: ExerciseMuscleView) = ExerciseDetailView(id, name, 1, "reps_weight", null, null, null, null, null, null, listOf(muscle))
-        val workout = WorkoutDetail(WorkoutSummary(UUID.randomUUID(), "Workout", null, start, end, null),
+        val workout = WorkoutDetail(WorkoutSummary(UUID.randomUUID(), "Workout", null, start, end, null, UUID.randomUUID()),
             listOf(PlannedExerciseDetail(planId, plannedId, 0, null, emptyList())), listOf(performed, skipped),
             listOf(exercise(plannedId, "Planned", plannedMuscle), exercise(actualId, "Actual", actualMuscle)))
         `when`(handler.handle(WorkoutHistoryQuery("user", start, end, 100, 0))).thenReturn(DomainResult.success(listOf(workout)))

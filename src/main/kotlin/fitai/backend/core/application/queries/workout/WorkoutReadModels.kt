@@ -14,9 +14,12 @@ data class WorkoutSummary(
     val startedAt: Instant?,
     val finishedAt: Instant?,
     val notes: String?,
+    val programId: UUID,
+    val skippedAt: Instant? = null,
 ) {
     val status: String
         get() = when {
+            skippedAt != null -> "skipped"
             finishedAt != null -> "finished"
             startedAt != null -> "in_progress"
             else -> "scheduled"

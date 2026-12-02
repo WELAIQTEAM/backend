@@ -14,7 +14,7 @@ class WorkoutRecordPlannedSetTest {
     @Test
     fun `recording sets creates and reuses execution for each plan entry`() {
         val exerciseId = UUID.randomUUID()
-        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(2) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(minReps = 10, maxReps = 10) }) }).getOrThrow()
         workout.start(Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         val first = workout.plannedExercises[0]
@@ -30,7 +30,7 @@ class WorkoutRecordPlannedSetTest {
 
     @Test
     fun `invalid first set does not create execution and added exercises have separate identity`() {
-        val workout = Workout.startUnplanned("user", "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         val exerciseId = UUID.randomUUID()
         val first = workout.addExercise(exerciseId).getOrThrow()
         val second = workout.addExercise(exerciseId).getOrThrow()
@@ -44,7 +44,7 @@ class WorkoutRecordPlannedSetTest {
     @Test
     fun `planned and extra sets use selected replacement and reject unrelated ids`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         val original = UUID.randomUUID()
         val replacement = UUID.randomUUID()
         workout.replacePlan(List(2) {

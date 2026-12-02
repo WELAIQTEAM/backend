@@ -24,6 +24,8 @@ import java.util.UUID
 @Table(name = "workouts")
 class WorkoutJpaEntity(
     @field:Id @field:Column(name = "id", nullable = false) var id: UUID,
+    @field:Column(name = "program_id", nullable = false) var programId: UUID,
+    @field:Column(name = "skipped_at") var skippedAt: Instant?,
     @field:Column(name = "user_id", length = 255, nullable = false) var userId: String,
     @field:Column(name = "title", length = 200, nullable = false) var title: String,
     @field:Column(name = "scheduled_date") var scheduledDate: LocalDate?,
@@ -31,7 +33,7 @@ class WorkoutJpaEntity(
     @field:Column(name = "finished_at") var finishedAt: Instant?,
     @field:Column(name = "notes", columnDefinition = "text") var notes: String?,
 ) {
-    protected constructor() : this(UUID(0, 0), "", "", null, null, null, null)
+    protected constructor() : this(UUID(0, 0), UUID(0, 0), null, "", "", null, null, null, null)
 
     @field:OneToMany(mappedBy = "workout", cascade = [CascadeType.ALL], orphanRemoval = true)
     var plannedExercises: MutableList<PlannedExerciseJpaEntity> = mutableListOf()

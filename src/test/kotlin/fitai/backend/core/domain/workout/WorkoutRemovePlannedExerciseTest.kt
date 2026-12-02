@@ -14,7 +14,7 @@ class WorkoutRemovePlannedExerciseTest {
     private val start = Instant.parse("2025-01-01T10:00:00Z")
     private val exercise = UUID.randomUUID()
 
-    private fun workout(count: Int = 1): Workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow().also {
+    private fun workout(count: Int = 1): Workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow().also {
         it.replacePlan(List(count) { PlannedExerciseDraft(exercise, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
     }
 

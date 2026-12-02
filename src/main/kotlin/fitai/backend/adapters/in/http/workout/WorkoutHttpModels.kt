@@ -12,6 +12,7 @@ import java.util.*
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutSummaryResponse(
+    val programId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
@@ -81,6 +82,7 @@ data class ExerciseExecutionResponse(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutResponse(
+    val programId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: LocalDate?,
@@ -107,12 +109,12 @@ data class CompletionPreviewResponse(
 )
 
 internal fun WorkoutDetail.toListHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
-    summary.id, summary.title, summary.scheduledDate, summary.startedAt?.toEpochMilli(),
+    summary.programId, summary.id, summary.title, summary.scheduledDate, summary.startedAt?.toEpochMilli(),
     summary.finishedAt?.toEpochMilli(), summary.notes, summary.status, exercises,
 )
 
 internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
-    summary.id,
+    summary.programId, summary.id,
     summary.title,
     summary.scheduledDate,
     summary.startedAt?.toEpochMilli(),

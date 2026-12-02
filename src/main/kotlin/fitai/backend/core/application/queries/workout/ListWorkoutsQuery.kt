@@ -9,4 +9,5 @@ data class ListWorkoutsQuery(
     val scheduledTo: LocalDate? = null,
     val limit: Int = 50,
     val offset: Int = 0,
+    val programId: java.util.UUID? = null,
 )

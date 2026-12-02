@@ -58,7 +58,7 @@ class SetMeasurementRulesTest {
     }
     @Test
     fun `recording and correcting sets validate against the actual exercise type`() {
-        val workout = (Workout.startUnplanned("user", "Workout", Instant.EPOCH) as DomainResult.Success).value
+        val workout = (Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.EPOCH) as DomainResult.Success).value
         val executionId = (workout.selectExercise(UUID.randomUUID()) as DomainResult.Success).value
         val reps = SetValues(SetOutcome.PERFORMED, reps = 10)
         assertIs<DomainResult.Failure>(workout.recordSet(executionId, reps, MeasurementType.REPS_WEIGHT))
@@ -71,7 +71,7 @@ class SetMeasurementRulesTest {
 
     @Test
     fun `set times are independently optional and finish cannot precede start`() {
-        val workout = (Workout.startUnplanned("user", "Workout", Instant.EPOCH) as DomainResult.Success).value
+        val workout = (Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.EPOCH) as DomainResult.Success).value
         val executionId = (workout.selectExercise(UUID.randomUUID()) as DomainResult.Success).value
         val start = Instant.ofEpochMilli(1000)
         val values = SetValues(SetOutcome.PERFORMED, reps = 1)

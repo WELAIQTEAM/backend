@@ -12,7 +12,7 @@ import java.util.UUID
 
 class WorkoutSupersetTest {
     private fun workout(vararg counts: Int): Workout {
-        val workout = Workout.schedule("user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(counts.map { count ->
             PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS, sets = List(count) { PlannedSetDraft(minReps = 10, maxReps = 10) })
         }).getOrThrow()
@@ -94,6 +94,7 @@ class WorkoutSupersetTest {
         assertEquals(setId, workout.exerciseExecutions.single().sets.single().id)
         assertEquals(before.associate { it.id to it.sets.map { set -> set.id } }, workout.plannedExercises.associate { it.id to it.sets.map { set -> set.id } })
         val restored = Workout.restore(
+            workout.programId, null,
             workout.id, workout.userId, workout.title, workout.scheduledDate, workout.startedAt, workout.finishedAt,
             workout.notes, workout.plannedExercises, workout.exerciseExecutions,
             workout.workoutPlan.supersets.associate { it.id to it.exercises.map { exercise -> exercise.id } },

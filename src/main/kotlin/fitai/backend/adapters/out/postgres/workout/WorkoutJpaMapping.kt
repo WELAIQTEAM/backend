@@ -20,10 +20,11 @@ import fitai.backend.shared.domain.getOrThrow
 import java.util.Locale
 
 internal fun WorkoutJpaEntity.toSummary() = WorkoutSummary(
-    id, title, scheduledDate, startedAt, finishedAt, notes,
+    id, title, scheduledDate, startedAt, finishedAt, notes, programId, skippedAt,
 )
 
 internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
+    programId, skippedAt,
     id, userId, title, scheduledDate, startedAt, finishedAt, notes,
     plannedExercises.sortedBy { it.position }.map { plan ->
         PlannedExercise(

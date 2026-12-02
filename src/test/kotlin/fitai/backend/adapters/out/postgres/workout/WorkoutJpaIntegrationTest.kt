@@ -61,7 +61,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercise_categories(id, name) values (919095, 'Progress test')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919095, 'Test', 'reps_weight')", exercise)
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.startUnplanned(user, "Workout", start).getOrThrow()
+        val workout = Workout.startUnplanned(program(user), user, "Workout", start).getOrThrow()
         val execution = workout.selectExercise(exercise).getOrThrow()
         val setId = workout.recordSet(execution,
             SetValues(SetOutcome.PERFORMED, reps = 8, weightKg = BigDecimal("50")), MeasurementType.REPS_WEIGHT).getOrThrow()
@@ -92,7 +92,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
         jdbc.update("insert into exercise_categories(id, name) values (919099, 'Progress events')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919099, 'Test', 'reps')", exercise)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(user, "Workout", startNow = true)).getOrThrow()
+        val workoutId = createWorkout.create(CreateWorkoutCommand(user, program(user), "Workout", startNow = true)).getOrThrow()
         val planned = commands.addExercise(AddWorkoutExerciseCommand(user, workoutId, exercise)).getOrThrow()
         commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(user, workoutId, planned, null, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
         commands.finish(FinishWorkoutCommand(user, workoutId, false, emptyList(), emptyList())).getOrThrow()
@@ -109,7 +109,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
         jdbc.update("insert into exercise_categories(id, name) values (919092, 'Extra exercise HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919092, 'Test', 'reps')", exercise)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(user, "Workout", startNow = true)).getOrThrow()
+        val workoutId = createWorkout.create(CreateWorkoutCommand(user, program(user), "Workout", startNow = true)).getOrThrow()
         val added = mvc.perform(post("/api/v1/workouts/$workoutId/planned-exercises").with(jwt().jwt { it.subject(user) })
             .contentType(MediaType.APPLICATION_JSON).content("""{"exercise_id":"$exercise"}"""))
             .andExpect(status().isCreated).andReturn()
@@ -148,7 +148,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919093, 'Test', 'reps')", exercise)
         val result = mvc.perform(post("/api/v1/workouts").with(jwt().jwt { it.subject(user) })
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"title":"Rest","scheduled_date":"2025-01-01","exercises":[{"exercise_id":"$exercise","rest_seconds":90}]}"""))
+            .content("""{"program_id":"${program(user)}","title":"Rest","scheduled_date":"2025-01-01","exercises":[{"exercise_id":"$exercise","rest_seconds":90}]}"""))
             .andExpect(status().isCreated).andExpect(jsonPath("$.plan[0].rest_seconds").value(90)).andReturn()
         val mapper = com.fasterxml.jackson.databind.ObjectMapper()
         val body = mapper.readTree(result.response.contentAsString)
@@ -178,7 +178,7 @@ class WorkoutJpaIntegrationTest {
             jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919094, 'Test', 'reps')", id)
         }
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919094, 'Timed', 'duration')", incompatible)
-        val workout = Workout.schedule(userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(listOf(PlannedExerciseDraft(original, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)), restSeconds = 90))).getOrThrow()
         val planned = workout.plannedExercises.single()
         workouts.save(workout)
@@ -209,7 +209,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
         jdbc.update("insert into exercise_categories(id, name) values (919095, 'Remove exercise HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919095, 'Test', 'reps')", exerciseId)
-        val workout = Workout.schedule(userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
         val ids = workout.plannedExercises.map { it.id }
         workout.createSuperset(ids.take(2)).getOrThrow()
@@ -240,7 +240,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
         jdbc.update("insert into exercise_categories(id, name) values (919098, 'Reorder HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Test', 'reps')", exerciseId)
-        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10))) }).getOrThrow()
         val ids = workout.plannedExercises.map { it.id }
         val setIds = workout.plannedExercises.associate { it.id to it.sets.single().id }
@@ -278,7 +278,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
         jdbc.update("insert into exercise_categories(id, name) values (919096, 'Add exercise HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919096, 'Test', 'reps')", exerciseId)
-        val workout = Workout.startUnplanned(userId, "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
+        val workout = Workout.startUnplanned(program(userId), userId, "Workout", Instant.parse("2025-01-01T10:00:00Z")).getOrThrow()
         workouts.save(workout)
         val base = "/api/v1/workouts/${workout.id}"
         mvc.perform(post("$base/planned-exercises").with(jwt().jwt { it.subject(userId) })
@@ -303,7 +303,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
         jdbc.update("insert into exercise_categories(id, name) values (919097, 'Superset HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919097, 'Test', 'reps')", exerciseId)
-        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(3) { PlannedExerciseDraft(exerciseId, MeasurementType.REPS) }).getOrThrow()
         workouts.save(workout)
         val ids = workout.plannedExercises.map { it.id }
@@ -331,7 +331,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", userId)
         jdbc.update("insert into exercise_categories(id, name) values (919098, 'Superset test')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Test', 'reps')", exerciseId)
-        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
         workout.replacePlan(List(3) {
             PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)))
         }).getOrThrow()
@@ -369,7 +369,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercises(id, category_id, name, measurement_type, description, video_url) values (?, 919003, 'Press', 'reps', 'Full description', 'https://example.com/video')", plannedId)
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919003, 'Replacement', 'reps')", replacementId)
         jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919003, 'overview', 75)", plannedId)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(userId, "Strength", LocalDate.of(2025, 1, 1))).getOrThrow()
+        val workoutId = createWorkout.create(CreateWorkoutCommand(userId, program(userId), "Strength", LocalDate.of(2025, 1, 1))).getOrThrow()
         commands.replacePlan(ReplaceWorkoutPlanCommand(userId, workoutId, listOf(
             PlannedExerciseCommand(plannedId), PlannedExerciseCommand(plannedId),
         ))).getOrThrow()
@@ -406,7 +406,7 @@ class WorkoutJpaIntegrationTest {
         mvc.perform(post("/api/v1/workouts")
             .with(jwt().jwt { it.subject(userId) })
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"title":"Strength","scheduled_date":"2025-01-01"}"""))
+            .content("""{"program_id":"${program(userId)}","title":"Strength","scheduled_date":"2025-01-01"}"""))
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.title").value("Strength"))
             .andExpect(jsonPath("$.exercises.length()").value(0))
@@ -420,7 +420,7 @@ class WorkoutJpaIntegrationTest {
         mvc.perform(post("/api/v1/workouts")
             .with(jwt().jwt { it.subject(userId) })
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"title":"Invalid","scheduled_date":"2025-99-99"}"""))
+            .content("""{"program_id":"${program(userId)}","title":"Invalid","scheduled_date":"2025-99-99"}"""))
             .andExpect(status().isUnprocessableContent)
     }
 
@@ -431,10 +431,10 @@ class WorkoutJpaIntegrationTest {
         for (id in listOf(userId, otherUser)) {
             jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", id)
         }
-        jdbc.update("insert into workouts(id, user_id, title, scheduled_date) values (?, ?, 'Scheduled', '2025-01-03')", UUID.randomUUID(), userId)
-        jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at) values (?, ?, 'Active', '2025-01-02', '2025-01-02 10:00:00+00')", UUID.randomUUID(), userId)
-        jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at, finished_at) values (?, ?, 'Finished', '2025-01-04', '2025-01-04 10:00:00+00', '2025-01-04 11:00:00+00')", UUID.randomUUID(), userId)
-        jdbc.update("insert into workouts(id, user_id, title, scheduled_date) values (?, ?, 'Other user', '2025-01-05')", UUID.randomUUID(), otherUser)
+        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date) values (?, ?, ?, 'Scheduled', '2025-01-03')", UUID.randomUUID(), userId, program(userId))
+        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date, started_at) values (?, ?, ?, 'Active', '2025-01-02', '2025-01-02 10:00:00+00')", UUID.randomUUID(), userId, program(userId))
+        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date, started_at, finished_at) values (?, ?, ?, 'Finished', '2025-01-04', '2025-01-04 10:00:00+00', '2025-01-04 11:00:00+00')", UUID.randomUUID(), userId, program(userId))
+        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date) values (?, ?, ?, 'Other user', '2025-01-05')", UUID.randomUUID(), otherUser, program(otherUser))
 
         fun request(vararg statuses: String) = get("/api/v1/workouts")
             .with(jwt().jwt { it.subject(userId) }).param("status", *statuses)
@@ -467,7 +467,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919002, 'overview', 75)", exerciseId)
 
         val workoutId = createWorkout.create(CreateWorkoutCommand(
-            userId, "Strength", LocalDate.of(2025, 1, 1),
+            userId, program(userId), "Strength", LocalDate.of(2025, 1, 1),
         )).getOrThrow()
         assertNull(workouts.findForUpdate("another-user", workoutId))
         val missingExercise = commands.replacePlan(ReplaceWorkoutPlanCommand(
@@ -516,7 +516,7 @@ class WorkoutJpaIntegrationTest {
         val other = "history-${UUID.randomUUID()}"
         listOf(userId, other).forEach { jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", it) }
         fun workout(owner: String, title: String, start: String, finished: String?) {
-            jdbc.update("insert into workouts(id, user_id, title, scheduled_date, started_at, finished_at) values (?, ?, ?, '2020-01-01', ?::timestamptz, ?::timestamptz)", UUID.randomUUID(), owner, title, start, finished)
+            jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date, started_at, finished_at) values (?, ?, ?, ?, '2020-01-01', ?::timestamptz, ?::timestamptz)", UUID.randomUUID(), owner, program(owner), title, start, finished)
         }
         workout(userId, "First", "2025-01-01T00:00:00Z", "2025-01-01T01:00:00Z")
         workout(userId, "Second", "2025-01-02T00:00:00Z", "2025-01-02T01:00:00Z")
@@ -550,7 +550,7 @@ class WorkoutJpaIntegrationTest {
             exerciseId, 919_001,
         )
 
-        val workout = Workout.schedule(userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
+        val workout = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow()
         workouts.save(workout)
         workout.replacePlan(listOf(PlannedExerciseDraft(
             exerciseId, MeasurementType.REPS_WEIGHT,
@@ -611,7 +611,7 @@ class WorkoutJpaIntegrationTest {
         assertEquals(1, reads.list(userId, listOf("finished"), null, null, 50, 0).size)
         assertNull(reads.findById("another-user", workout.id))
 
-        val removable = Workout.schedule(userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()
+        val removable = Workout.schedule(program(userId), userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()
         removable.replacePlan(listOf(PlannedExerciseDraft(
             exerciseId, MeasurementType.REPS_WEIGHT,
             sets = listOf(PlannedSetDraft(minReps = 1, maxReps = 1, targetWeightKg = BigDecimal.ONE)),
@@ -623,6 +623,54 @@ class WorkoutJpaIntegrationTest {
         em.flush()
         em.clear()
         assertNull(reads.findById(userId, removable.id))
+    }
+
+    @Test
+    @Transactional
+    fun `migration groups historical workouts into anchored occupied windows per owner`() {
+        // Isolated schema and transactional DDL keep the database shared by other tests intact.
+        val schema = "migration_" + UUID.randomUUID().toString().replace("-", "")
+        jdbc.execute("create schema $schema")
+        jdbc.execute("set local search_path to $schema")
+        fun migrate(filename: String) {
+            val script = requireNotNull(javaClass.getResource("/db/migration/$filename")).readText()
+            jdbc.execute(script)
+        }
+        migrate("V1__create_users.sql")
+        migrate("V2__create_exercise_catalog.sql")
+        migrate("V3__create_workouts.sql")
+        jdbc.update("insert into users(id,gender,weight_kg) values ('a','male',80),('b','female',60)")
+        jdbc.execute("""
+            insert into workouts(id,user_id,title,scheduled_date,started_at,finished_at) values
+            (gen_random_uuid(),'a','UTC anchor',null,'2026-01-06 01:00+03','2026-01-06 02:00+03'),
+            (gen_random_uuid(),'a','Day 84','2026-03-29','2026-03-30 10:00Z','2026-03-30 11:00Z'),
+            (gen_random_uuid(),'a','Day 85','2026-03-30',null,null),
+            (gen_random_uuid(),'a','After gap','2026-09-14',null,null),
+            (gen_random_uuid(),'b','Different anchor','2026-03-28',null,null)
+        """)
+        migrate("V11__training_programs.sql")
+        assertEquals(4, jdbc.queryForObject("select count(*) from training_programs where title='Program'", Int::class.java))
+        assertEquals(12, jdbc.queryForObject("select count(*) from training_program_phases where duration_weeks=4", Int::class.java))
+        assertEquals(listOf("Adaptation", "Build", "Peak"), jdbc.queryForList("""
+            select f.title from training_program_phases f join training_programs p on p.id=f.program_id
+            where p.user_id='b' order by f.position
+        """, String::class.java))
+        assertEquals(listOf("2026-01-05","2026-03-30","2026-09-14"), jdbc.queryForList(
+            "select start_date::text from training_programs where user_id='a' order by start_date", String::class.java))
+        assertEquals(2, jdbc.queryForObject("""
+            select count(*) from workouts w join training_programs p on w.program_id=p.id
+            where p.closure_reason='all_workouts_terminal' and p.closed_at='2026-03-30 11:00Z'
+        """, Int::class.java))
+    }
+
+    private fun program(userId: String): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update("""
+            insert into training_programs(id,user_id,title,start_date,duration_weeks,activated_at)
+            values (?,?,'Test program','2020-01-01',2000,now())
+        """, id, userId)
+        jdbc.update("insert into training_program_phases values (?,0,'Training',2000)", id)
+        return id
     }
 
     companion object {

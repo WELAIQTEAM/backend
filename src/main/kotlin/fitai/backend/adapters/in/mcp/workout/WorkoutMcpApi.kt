@@ -7,7 +7,8 @@ import org.springframework.ai.mcp.annotation.McpToolParam
 interface WorkoutMcpApi {
     @McpTool(name = "list_workouts", description = "List the authenticated user's workouts.")
     fun listWorkouts(
-        @McpToolParam(description = "Filter by status: scheduled, in_progress, or finished; omit for all", required = false) status: String?,
+        @McpToolParam(description = "Filter by program UUID", required = false) programId: String?,
+        @McpToolParam(description = "Filter by status: scheduled, in_progress, finished, or skipped; omit for all", required = false) status: String?,
         @McpToolParam(description = "Maximum number of workouts to return, from 1 to 100") limit: Int,
     ): List<WorkoutSummaryResponse>
 
@@ -16,13 +17,14 @@ interface WorkoutMcpApi {
 
     @McpTool(name = "schedule_workout", description = "Schedule one workout for a calendar date in YYYY-MM-DD format.")
     fun scheduleWorkout(
+        @McpToolParam(description = "Program UUID") programId: String,
         @McpToolParam(description = "Workout title") title: String,
         @McpToolParam(description = "Calendar date in YYYY-MM-DD format") scheduledDate: String,
         @McpToolParam(description = "Optional initial exercise plan, including restSeconds per exercise", required = false) exercises: List<PlannedExerciseRequest>?,
     ): WorkoutResponse
 
     @McpTool(name = "start_unplanned_workout", description = "Start a workout now without a plan.")
-    fun startUnplannedWorkout(@McpToolParam(description = "Workout title") title: String): WorkoutResponse
+    fun startUnplannedWorkout(@McpToolParam(description = "Program UUID") programId: String, @McpToolParam(description = "Workout title") title: String): WorkoutResponse
 
     @McpTool(
         name = "replace_workout_plan",
@@ -48,7 +50,7 @@ interface WorkoutMcpApi {
     @McpTool(name = "start_workout", description = "Start an existing scheduled workout and freeze its plan.")
     fun startWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): WorkoutResponse
 
-    @McpTool(name = "delete_unstarted_workout", description = "Delete an unstarted or empty unplanned workout.")
+    @McpTool(name = "delete_unstarted_workout", description = "Delete a scheduled workout. An activated program must retain one workout.")
     fun deleteUnstartedWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): OperationMcpResult
 
     @McpTool(name = "add_workout_exercise", description = "Add an exercise to an in-progress workout and return its planned exercise ID.")
