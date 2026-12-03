@@ -1,6 +1,8 @@
 package fitai.backend.config.security
 
 import org.junit.jupiter.api.Test
+import fitai.backend.core.application.commands.agent.RecordAgentActivityHandler
+import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController
 )
 @Import(SecurityConfig::class)
 class McpMetadataTest {
+    @MockitoBean lateinit var activityHandler: RecordAgentActivityHandler
     @Autowired lateinit var mvc: MockMvc
 
     @RestController

@@ -28,6 +28,12 @@ docker compose exec -T postgres createdb -U fitness fitai_backend
 | `MCP_RESOURCE_URL` | `http://127.0.0.1:8000/mcp` |
 | `HTTP_PORT` | `8000` |
 
+### Подключённые агенты
+
+`GET /api/v1/me/agents` возвращает историю MCP-клиентов текущего пользователя из PostgreSQL. Первый авторизованный `POST /mcp`, включая `tools/list`, добавляет клиента. Следующие обращения обновляют `last_seen_at`. До первого обращения список пуст. После отзыва доступа история сохраняется. Учёт активности начинается с миграции V12.
+
+Названия провайдеров задаются переменными `FITAI_CHATGPT_CLIENT_IDS`, `FITAI_CLAUDE_CLIENT_IDS` и `FITAI_GEMINI_CLIENT_IDS`. Каждая принимает список точных OAuth client ID через запятую. Остальные клиенты получают значение `other`. Формат ответа и поведение экранов описаны в [мобильной спецификации](docs/mobile-agent-connection-spec.md).
+
 Проверка: `./gradlew test`.
 
 ## Запуск в Dokploy

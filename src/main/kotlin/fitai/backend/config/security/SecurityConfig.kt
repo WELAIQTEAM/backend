@@ -1,6 +1,9 @@
 package fitai.backend.config.security
 
 import fitai.backend.adapters.`in`.http.ErrorResponse
+import fitai.backend.adapters.`in`.mcp.McpAgentActivityFilter
+import fitai.backend.core.application.commands.agent.RecordAgentActivityHandler
+import org.springframework.security.web.access.intercept.AuthorizationFilter
 import tools.jackson.databind.ObjectMapper
 import org.springframework.http.MediaType
 import org.slf4j.LoggerFactory
@@ -39,7 +42,7 @@ class SecurityConfig @Autowired constructor(
 
     @Bean
     @Order(1)
-    fun mcpSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    fun mcpSecurityFilterChain(http: HttpSecurity, activityHandler: RecordAgentActivityHandler): SecurityFilterChain {
         http.securityMatcher("/mcp", "/.well-known/oauth-protected-resource/**")
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
@@ -59,6 +62,7 @@ class SecurityConfig @Autowired constructor(
                             .scope("offline_access")
                     }
             }
+        http.addFilterAfter(McpAgentActivityFilter(activityHandler), AuthorizationFilter::class.java)
         return http.build()
     }
 
