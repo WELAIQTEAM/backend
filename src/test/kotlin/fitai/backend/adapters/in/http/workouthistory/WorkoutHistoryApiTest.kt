@@ -1,8 +1,8 @@
 package fitai.backend.adapters.`in`.http.workouthistory
 
 import fitai.backend.config.OpenApiConfig
-import fitai.backend.core.application.queries.workout.WorkoutHistoryQuery
-import fitai.backend.core.application.queries.workout.WorkoutHistoryQueryHandler
+import fitai.backend.core.application.queries.workout.ListWorkoutHistoryQuery
+import fitai.backend.core.application.queries.workout.ListWorkoutHistoryQueryHandler
 import fitai.backend.core.application.queries.workout.WorkoutDetail
 import fitai.backend.core.application.queries.workout.WorkoutSummary
 import fitai.backend.core.application.queries.workout.ExerciseExecutionDetail
@@ -41,18 +41,18 @@ import java.util.UUID
 @ImportAutoConfiguration(SpringDocConfiguration::class, SpringDocConfigProperties::class, SpringDocWebMvcConfiguration::class)
 class WorkoutHistoryApiTest {
     @Autowired lateinit var mvc: MockMvc
-    @MockitoBean lateinit var history: WorkoutHistoryQueryHandler
+    @MockitoBean lateinit var history: ListWorkoutHistoryQueryHandler
 
     @Test
     fun `interface supplies routing parameter names and defaults`() {
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
         try {
-            `when`(history.handle(WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)))
+            `when`(history.handle(ListWorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)))
                 .thenReturn(DomainResult.success(emptyList()))
             mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000").param("started_to_ms", "2000"))
                 .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(0))
-            verify(history).handle(WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0))
+            verify(history).handle(ListWorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0))
         } finally {
             SecurityContextHolder.clearContext()
         }
@@ -70,7 +70,7 @@ class WorkoutHistoryApiTest {
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
         try {
-            val query = WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)
+            val query = ListWorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)
             `when`(history.handle(query)).thenReturn(DomainResult.success(listOf(workout)))
             mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000").param("started_to_ms", "2000"))
                 .andExpect(status().isOk)
@@ -87,7 +87,7 @@ class WorkoutHistoryApiTest {
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
         try {
-            val query = WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 101, 0)
+            val query = ListWorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 101, 0)
             `when`(history.handle(query)).thenReturn(DomainResult.failure(DomainError("workout.limit.invalid", "Invalid limit", mapOf("max" to "100"))))
             mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000")
                 .param("started_to_ms", "2000").param("limit", "101"))
@@ -127,7 +127,7 @@ class WorkoutHistoryApiTest {
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
         try {
-            val query = WorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)
+            val query = ListWorkoutHistoryQuery("user", Instant.ofEpochMilli(1000), Instant.ofEpochMilli(2000), 50, 0)
             `when`(history.handle(query)).thenThrow(IllegalArgumentException("unexpected failure"))
             assertThrows<ServletException> {
                 mvc.perform(get("/api/v1/workout-history").param("started_from_ms", "1000").param("started_to_ms", "2000"))

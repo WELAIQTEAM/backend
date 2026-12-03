@@ -58,7 +58,7 @@ class PostgresCatalogReadRepository(private val jdbc: JdbcTemplate) : CatalogRea
         )
     }
 
-    override fun exercises(search: ExerciseSearch): List<ExerciseSummaryView> {
+    override fun exercises(search: SearchExercisesQuery): List<ExerciseSummaryView> {
         val sql = StringBuilder("SELECT e.id, e.name, e.category_id, e.measurement_type, e.img_url FROM exercises e WHERE 1=1")
         val args = mutableListOf<Any>()
         if (!search.query.isNullOrEmpty()) {

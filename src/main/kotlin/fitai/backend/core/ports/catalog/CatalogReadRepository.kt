@@ -7,7 +7,7 @@ interface CatalogReadRepository {
     fun categories(): List<CategoryView>
     fun muscles(): List<MuscleView>
     fun searchMuscles(query: String?, limit: Int): List<MuscleView>
-    fun exercises(search: ExerciseSearch): List<ExerciseSummaryView>
+    fun exercises(search: SearchExercisesQuery): List<ExerciseSummaryView>
     fun exercise(id: UUID): ExerciseDetailView?
     fun exercisesByIds(ids: Collection<UUID>): List<ExerciseDetailView>
     fun alternatives(id: UUID): List<ExerciseAlternativeView>?

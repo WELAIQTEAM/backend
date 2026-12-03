@@ -34,7 +34,7 @@ class ProfileFlowTest {
     private fun profile(controller: ProfileController, jwt: Jwt): UserProfileResponse {
         val response = controller.get(jwt)
         assertEquals(200, response.statusCode.value())
-        val body = requireNotNull(response.body)
+        val body = kotlin.test.assertIs<UserProfileResponse>(response.body)
         assertEquals(jwt.subject, body.id)
         return body
     }
@@ -46,8 +46,7 @@ class ProfileFlowTest {
 
     @Test
     fun `missing profile means onboarding is not complete`() {
-        val error = assertThrows<ProfileHttpException> { controller(MemoryProfiles()).get(token("logto-1")) }
-        val response = ProfileValidationAdvice().profileError(error)
+        val response = controller(MemoryProfiles()).get(token("logto-1"))
         assertEquals(404, response.statusCode.value())
         assertEquals(ErrorResponse("profile.not_found", "Profile not found"), response.body)
     }
@@ -102,7 +101,7 @@ class ProfileFlowTest {
         assertEquals(422, invalidWeight.status.value())
         assertEquals(422, invalidStrength.status.value())
         assertEquals(ErrorResponse("profile.gender.invalid", "Gender must be male or female"), ProfileValidationAdvice().profileError(invalidGender).body)
-        assertEquals(404, assertThrows<ProfileHttpException> { controller.get(jwt) }.status.value())
+        assertEquals(404, controller.get(jwt).statusCode.value())
         assertEquals(0, profiles.entries.size)
     }
 

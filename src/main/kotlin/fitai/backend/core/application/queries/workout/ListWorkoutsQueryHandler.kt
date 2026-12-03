@@ -1,13 +1,28 @@
 package fitai.backend.core.application.queries.workout
 
-import fitai.backend.core.ports.workout.WorkoutReadRepository
 import fitai.backend.core.ports.catalog.CatalogReadRepository
+import fitai.backend.core.ports.workout.WorkoutReadRepository
 import fitai.backend.shared.domain.DomainResult
+import java.time.LocalDate
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
+data class ListWorkoutsQuery(
+    val userId: String,
+    val status: List<String>? = null,
+    val scheduledFrom: LocalDate? = null,
+    val scheduledTo: LocalDate? = null,
+    val limit: Int = 50,
+    val offset: Int = 0,
+    val programId: java.util.UUID? = null,
+)
+
+@Service
 class ListWorkoutsQueryHandler(
     private val workoutRepository: WorkoutReadRepository,
-    private val catalog: CatalogReadRepository,
+    private val catalogRepository: CatalogReadRepository,
 ) {
+    @Transactional(readOnly = true)
     fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutDetail>> {
         if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished", "skipped") })) {
             return DomainResult.failure("workout.status.invalid", "Invalid workout status")
@@ -30,7 +45,7 @@ class ListWorkoutsQueryHandler(
         val idsByWorkout = workouts.map { workout ->
             (workout.plan.map { it.exerciseId } + workout.executions.mapNotNull { it.actualExerciseId }).distinct()
         }
-        val exercises = catalog.exercisesByIds(idsByWorkout.flatten().distinct()).associateBy { it.id }
+        val exercises = catalogRepository.exercisesByIds(idsByWorkout.flatten().distinct()).associateBy { it.id }
         return DomainResult.success(workouts.mapIndexed { index, workout ->
             workout.copy(exercises = idsByWorkout[index].mapNotNull { exercises[it] })
         })

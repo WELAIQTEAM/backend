@@ -3,6 +3,7 @@ package fitai.backend.adapters.`in`.http.workout
 import fitai.backend.core.application.commands.workout.*
 import fitai.backend.core.application.queries.workout.*
 import fitai.backend.shared.domain.fold
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.jwt.Jwt
@@ -11,6 +12,7 @@ import java.util.*
 
 @RestController
 class WorkoutController(
+    private val request: HttpServletRequest,
     private val commands: WorkoutCommandHandler,
     private val listWorkouts: ListWorkoutsQueryHandler,
     private val getWorkout: GetWorkoutQueryHandler,
@@ -28,7 +30,7 @@ class WorkoutController(
         limit: Int,
         offset: Int,
         programId: UUID?,
-    ): ResponseEntity<List<WorkoutResponse>> {
+    ): ResponseEntity<*> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
@@ -42,7 +44,7 @@ class WorkoutController(
         return listWorkouts.handle(query)
             .fold(
                 onSuccess = { ResponseEntity.ok(it.map(WorkoutDetail::toHttp)) },
-                onFailure = { throw WorkoutHttpException(it) },
+                onFailure = { workoutErrorResponse(request, HttpStatus.UNPROCESSABLE_CONTENT, it) },
             )
     }
 
@@ -69,8 +71,13 @@ class WorkoutController(
             )
     }
 
-    override fun get(jwt: Jwt, workoutId: UUID): ResponseEntity<WorkoutResponse> =
-        ResponseEntity.ok(workoutResponse(userId(jwt), workoutId))
+    override fun get(jwt: Jwt, workoutId: UUID): ResponseEntity<*> {
+        val query = GetWorkoutQuery(userId = userId(jwt), workoutId = workoutId)
+        return getWorkout.handle(query).fold(
+            onSuccess = { ResponseEntity.ok(it.toHttp()) },
+            onFailure = { workoutErrorResponse(request, HttpStatus.NOT_FOUND, it) },
+        )
+    }
 
     override fun updateMetadata(
         jwt: Jwt,
@@ -322,10 +329,12 @@ class WorkoutController(
         )
     }
 
-    override fun completionPreview(jwt: Jwt, workoutId: UUID): ResponseEntity<CompletionPreviewResponse> {
-        val preview = getCompletionPreview.handle(GetCompletionPreviewQuery(userId(jwt), workoutId))
-            ?: throw WorkoutHttpException.notFound()
-        return ResponseEntity.ok(preview.toHttp())
+    override fun completionPreview(jwt: Jwt, workoutId: UUID): ResponseEntity<*> {
+        val query = GetCompletionPreviewQuery(userId = userId(jwt), workoutId = workoutId)
+        return getCompletionPreview.handle(query).fold(
+            onSuccess = { ResponseEntity.ok(it.toHttp()) },
+            onFailure = { workoutErrorResponse(request, HttpStatus.NOT_FOUND, it) },
+        )
     }
 
     override fun finish(jwt: Jwt, workoutId: UUID, body: FinishWorkoutRequest): ResponseEntity<WorkoutResponse> {
@@ -354,8 +363,13 @@ class WorkoutController(
         )
     }
 
-    private fun workoutResponse(userId: String, workoutId: UUID): WorkoutResponse =
-        (getWorkout.handle(GetWorkoutQuery(userId, workoutId)) ?: throw WorkoutHttpException.notFound()).toHttp()
+    private fun workoutResponse(userId: String, workoutId: UUID): WorkoutResponse {
+        val query = GetWorkoutQuery(userId = userId, workoutId = workoutId)
+        return getWorkout.handle(query).fold(
+            onSuccess = { it.toHttp() },
+            onFailure = { throw WorkoutHttpException(it) },
+        )
+    }
 
     private fun userId(jwt: Jwt): String = requireNotNull(jwt.subject)
 }

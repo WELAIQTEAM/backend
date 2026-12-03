@@ -17,8 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 class WorkoutHttpAdvice {
     @ExceptionHandler(WorkoutHttpException::class)
     fun domainFailure(exception: WorkoutHttpException, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
-        request.setAttribute(HttpRequestLogFilter.ERROR_CODE_ATTRIBUTE, exception.error.code)
-        return ResponseEntity.status(status(exception.error)).body(ErrorResponse(exception.error))
+        return workoutErrorResponse(request, status(exception.error), exception.error)
     }
 
     @ExceptionHandler(
@@ -44,4 +43,9 @@ class WorkoutHttpAdvice {
         ) -> HttpStatus.UNPROCESSABLE_CONTENT
         else -> HttpStatus.CONFLICT
     }
+}
+
+internal fun workoutErrorResponse(request: HttpServletRequest, status: HttpStatus, error: DomainError): ResponseEntity<ErrorResponse> {
+    request.setAttribute(HttpRequestLogFilter.ERROR_CODE_ATTRIBUTE, error.code)
+    return ResponseEntity.status(status).body(ErrorResponse(error))
 }

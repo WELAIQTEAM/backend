@@ -16,7 +16,7 @@ import java.util.UUID
 class WorkoutHistoryControllerTest {
     @Test
     fun `history returns actual exercise and recorded values and identifies skipped exercises`() {
-        val handler = mock(WorkoutHistoryQueryHandler::class.java)
+        val handler = mock(ListWorkoutHistoryQueryHandler::class.java)
         val controller = WorkoutHistoryController(handler)
         val plannedId = UUID.randomUUID()
         val actualId = UUID.randomUUID()
@@ -32,7 +32,7 @@ class WorkoutHistoryControllerTest {
         val workout = WorkoutDetail(WorkoutSummary(UUID.randomUUID(), "Workout", null, start, end, null, UUID.randomUUID()),
             listOf(PlannedExerciseDetail(planId, plannedId, 0, null, emptyList())), listOf(performed, skipped),
             listOf(exercise(plannedId, "Planned", plannedMuscle), exercise(actualId, "Actual", actualMuscle)))
-        `when`(handler.handle(WorkoutHistoryQuery("user", start, end, 100, 0))).thenReturn(DomainResult.success(listOf(workout)))
+        `when`(handler.handle(ListWorkoutHistoryQuery("user", start, end, 100, 0))).thenReturn(DomainResult.success(listOf(workout)))
         val jwt = Jwt.withTokenValue("token").header("alg", "none").subject("user").build()
 
         val response = (controller.list(jwt, 1000, 2000, 100, 0).body as List<*>).single() as WorkoutHistoryResponse

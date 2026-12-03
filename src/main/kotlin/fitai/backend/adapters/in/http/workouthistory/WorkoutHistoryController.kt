@@ -2,8 +2,8 @@ package fitai.backend.adapters.`in`.http.workouthistory
 
 import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.adapters.`in`.http.workout.parseWorkoutInstant
-import fitai.backend.core.application.queries.workout.WorkoutHistoryQuery
-import fitai.backend.core.application.queries.workout.WorkoutHistoryQueryHandler
+import fitai.backend.core.application.queries.workout.ListWorkoutHistoryQuery
+import fitai.backend.core.application.queries.workout.ListWorkoutHistoryQueryHandler
 import fitai.backend.shared.domain.fold
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-class WorkoutHistoryController(private val history: WorkoutHistoryQueryHandler) : WorkoutHistoryApi {
+class WorkoutHistoryController(private val history: ListWorkoutHistoryQueryHandler) : WorkoutHistoryApi {
     override fun list(
         jwt: Jwt,
         startedFromMs: Long,
@@ -24,7 +24,7 @@ class WorkoutHistoryController(private val history: WorkoutHistoryQueryHandler) 
                 .body(ErrorResponse("workout.request.invalid", "Invalid workout request"))
         }
 
-        val query = WorkoutHistoryQuery(
+        val query = ListWorkoutHistoryQuery(
             userId = requireNotNull(jwt.subject),
             from = parseWorkoutInstant(startedFromMs),
             to = parseWorkoutInstant(startedToMs),

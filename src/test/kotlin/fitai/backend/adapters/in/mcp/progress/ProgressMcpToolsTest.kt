@@ -8,8 +8,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
-import org.springframework.ai.mcp.annotation.McpTool
-import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.ai.mcp.annotation.spring.SyncMcpAnnotationProviders
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.jwt.Jwt
@@ -22,8 +20,13 @@ class ProgressMcpToolsTest {
     private val exercises = Mockito.mock(ListExerciseProgressQueryHandler::class.java)
     private val detail = Mockito.mock(GetExerciseProgressQueryHandler::class.java)
     private val sets = Mockito.mock(ListExerciseSetsQueryHandler::class.java)
-    private val tools = ProgressMcpTools(summary, exercises, detail, sets)
-    private val specs = SyncMcpAnnotationProviders.statelessToolSpecifications(listOf(tools))
+    private val tools = listOf(
+        GetProgressSummaryMcpTool(summary),
+        ListExerciseProgressMcpTool(exercises),
+        GetExerciseProgressMcpTool(detail),
+        ListExerciseProgressSetsMcpTool(sets),
+    )
+    private val specs = SyncMcpAnnotationProviders.statelessToolSpecifications(tools)
     private val range = ProgressRange(1L, 100L)
 
     @AfterEach fun clearAuthentication() = SecurityContextHolder.clearContext()
@@ -38,17 +41,6 @@ class ProgressMcpToolsTest {
     fun `registered tools expose documented required and optional arguments`() {
         assertEquals(setOf("get_progress_summary", "list_exercise_progress", "get_exercise_progress", "list_exercise_progress_sets"),
             specs.map { it.tool().name() }.toSet())
-        for (method in ProgressMcpApi::class.java.declaredMethods.filter { it.isAnnotationPresent(McpTool::class.java) }) {
-            val impl = ProgressMcpTools::class.java.getDeclaredMethod(method.name, *method.parameterTypes)
-            method.parameters.zip(impl.parameters).forEach { (api, implementation) ->
-                val expected = api.getAnnotation(McpToolParam::class.java)
-                val actual = implementation.getAnnotation(McpToolParam::class.java)
-                assertNotNull(expected)
-                assertNotNull(actual)
-                assertEquals(expected.description, actual.description)
-                assertEquals(expected.required, actual.required)
-            }
-        }
         val exerciseSchema = specs.single { it.tool().name() == "list_exercise_progress" }.tool().inputSchema()
         assertEquals(setOf("period"), (exerciseSchema["required"] as List<*>).toSet())
         assertEquals(setOf("period", "limit", "cursor"), (exerciseSchema["properties"] as Map<*, *>).keys)

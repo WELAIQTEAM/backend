@@ -35,7 +35,7 @@ interface WorkoutApi {
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
         @RequestParam(name = "program_id", required = false) programId: UUID?,
-    ): ResponseEntity<List<WorkoutResponse>>
+    ): ResponseEntity<*>
 
     @Operation(summary = "Create a scheduled workout or start one now")
     @ApiResponses(value = [
@@ -56,7 +56,7 @@ interface WorkoutApi {
         ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @GetMapping("/{workoutId}")
-    fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
+    fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<*>
 
     @Operation(summary = "Update workout metadata")
     @PutMapping("/{workoutId}")
@@ -190,7 +190,7 @@ interface WorkoutApi {
     @GetMapping("/{workoutId}/completion-preview")
     fun completionPreview(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
-    ): ResponseEntity<CompletionPreviewResponse>
+    ): ResponseEntity<*>
 
     @Operation(summary = "Finish a workout")
     @PostMapping("/{workoutId}/finish")

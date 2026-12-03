@@ -11,8 +11,18 @@ import fitai.backend.core.application.commands.catalog.ExerciseImport
 import fitai.backend.core.application.commands.catalog.ExerciseMuscleImport
 import fitai.backend.core.application.commands.catalog.ImportCatalogCommandHandler
 import fitai.backend.core.application.commands.catalog.MuscleImport
-import fitai.backend.core.application.queries.catalog.CatalogQueries
-import fitai.backend.core.application.queries.catalog.ExerciseSearch
+import fitai.backend.core.application.queries.catalog.CategoryView
+import fitai.backend.core.application.queries.catalog.GetExerciseAlternativesQuery
+import fitai.backend.core.application.queries.catalog.GetExerciseAlternativesQueryHandler
+import fitai.backend.core.application.queries.catalog.GetExerciseQuery
+import fitai.backend.core.application.queries.catalog.GetExerciseQueryHandler
+import fitai.backend.core.application.queries.catalog.ListCategoriesQuery
+import fitai.backend.core.application.queries.catalog.ListCategoriesQueryHandler
+import fitai.backend.core.application.queries.catalog.ListMusclesQuery
+import fitai.backend.core.application.queries.catalog.ListMusclesQueryHandler
+import fitai.backend.core.application.queries.catalog.MuscleView
+import fitai.backend.core.application.queries.catalog.SearchExercisesQuery
+import fitai.backend.core.application.queries.catalog.SearchExercisesQueryHandler
 import fitai.backend.core.application.queries.catalog.ExerciseSummaryView
 import fitai.backend.shared.domain.fold
 import org.springframework.dao.DataIntegrityViolationException
@@ -57,7 +67,11 @@ data class CatalogImportRequest(
 @RestController
 class CatalogController(
     private val importCatalog: ImportCatalogCommandHandler,
-    private val queries: CatalogQueries,
+    private val listCategoriesHandler: ListCategoriesQueryHandler,
+    private val listMusclesHandler: ListMusclesQueryHandler,
+    private val searchExercisesHandler: SearchExercisesQueryHandler,
+    private val getExerciseHandler: GetExerciseQueryHandler,
+    private val getExerciseAlternativesHandler: GetExerciseAlternativesQueryHandler,
 ) : CatalogApi {
     override fun import(request: CatalogImportRequest): CatalogImportResult {
         return importCatalog.handle(
@@ -81,25 +95,47 @@ class CatalogController(
         )
     }
 
-    override fun categories(jwt: Jwt) = queries.categories()
+    override fun categories(jwt: Jwt): List<CategoryView> {
+        val query = ListCategoriesQuery
+        return listCategoriesHandler.handle(query)
+    }
 
-    override fun muscles(jwt: Jwt) = queries.muscles()
+    override fun muscles(jwt: Jwt): List<MuscleView> {
+        val query = ListMusclesQuery
+        return listMusclesHandler.handle(query)
+    }
 
     override fun exercises(
         jwt: Jwt, q: String?, categoryId: Int?, muscleId: Int?, measurementType: String?, limit: Int, offset: Int,
     ): List<ExerciseSummaryView> {
         require(limit in 1..100 && offset >= 0 &&
             (measurementType == null || measurementType in MEASUREMENT_TYPES)) { "Invalid exercise search" }
-        return queries.exercises(ExerciseSearch(q, categoryId, muscleId, measurementType, limit, offset))
+        val query = SearchExercisesQuery(
+            query = q,
+            categoryId = categoryId,
+            muscleId = muscleId,
+            measurementType = measurementType,
+            limit = limit,
+            offset = offset,
+        )
+        return searchExercisesHandler.handle(query)
     }
 
-    override fun exercise(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
-        queries.exercise(exerciseId)?.let { ResponseEntity.ok(it) }
-            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse("catalog.exercise.not_found", "Resource not found"))
+    override fun exercise(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> {
+        val query = GetExerciseQuery(exerciseId = exerciseId)
+        return getExerciseHandler.handle(query).fold(
+            onSuccess = { ResponseEntity.ok(it) },
+            onFailure = { ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse(it)) },
+        )
+    }
 
-    override fun alternatives(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> =
-        queries.alternatives(exerciseId)?.let { ResponseEntity.ok(it) }
-            ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse("catalog.exercise.not_found", "Resource not found"))
+    override fun alternatives(jwt: Jwt, exerciseId: UUID): ResponseEntity<Any> {
+        val query = GetExerciseAlternativesQuery(exerciseId = exerciseId)
+        return getExerciseAlternativesHandler.handle(query).fold(
+            onSuccess = { ResponseEntity.ok(it) },
+            onFailure = { ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse(it)) },
+        )
+    }
 
     companion object {
         private val MEASUREMENT_TYPES = setOf("reps", "reps_weight", "duration", "distance_duration")

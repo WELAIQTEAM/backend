@@ -3,10 +3,11 @@ package fitai.backend.core.application.queries.workout
 import fitai.backend.core.ports.catalog.CatalogReadRepository
 import fitai.backend.core.ports.workout.WorkoutReadRepository
 import fitai.backend.shared.domain.DomainResult
-import org.springframework.stereotype.Service
 import java.time.Instant
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
-data class WorkoutHistoryQuery(
+data class ListWorkoutHistoryQuery(
     val userId: String,
     val from: Instant,
     val to: Instant,
@@ -15,11 +16,12 @@ data class WorkoutHistoryQuery(
 )
 
 @Service
-class WorkoutHistoryQueryHandler(
+class ListWorkoutHistoryQueryHandler(
     private val workoutRepository: WorkoutReadRepository,
     private val catalogRepository: CatalogReadRepository,
 ) {
-    fun handle(query: WorkoutHistoryQuery): DomainResult<List<WorkoutDetail>> {
+    @Transactional(readOnly = true)
+    fun handle(query: ListWorkoutHistoryQuery): DomainResult<List<WorkoutDetail>> {
         if (query.from > query.to) {
             return DomainResult.failure("workout.history.range.invalid", "Start must not be after end")
         }

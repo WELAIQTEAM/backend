@@ -38,7 +38,7 @@ interface ProfileApi {
         ]
     )
     @GetMapping
-    fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt): ResponseEntity<UserProfileResponse>
+    fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt): ResponseEntity<Any>
 
     @Operation(summary = "Create or update the authenticated user's onboarding profile")
     @ApiResponses(

@@ -20,10 +20,6 @@ class ProfileMcpToolsTest {
         override fun save(profile: UserProfile) { entries[profile.id] = profile }
     }
 
-    private fun tools(profiles: MemoryProfiles) = ProfileMcpTools(
-        GetProfileQueryHandler(profiles), SaveProfileCommandHandler(profiles),
-    )
-
     private fun asUser(userId: String, action: () -> Unit) {
         val jwt = Jwt.withTokenValue("test").header("alg", "RS256").claim("sub", userId).build()
         SecurityContextHolder.getContext().authentication = JwtAuthenticationToken(jwt)
@@ -33,25 +29,28 @@ class ProfileMcpToolsTest {
     @Test
     fun `tools use the authenticated subject and snake case profile fields`() {
         val profiles = MemoryProfiles()
-        val tools = tools(profiles)
+        val get = GetProfileMcpTool(GetProfileQueryHandler(profiles))
+        val save = SaveProfileMcpTool(SaveProfileCommandHandler(profiles))
         asUser("logto-1") {
-            assertEquals(SaveProfileResponse("logto-1"), tools.saveProfile("female", 65, 18, 45, 70))
-            val result = tools.getProfile()
+            assertEquals(SaveProfileResponse("logto-1"), save.saveProfile("female", 65, 18, 45, 70))
+            val result = get.getProfile()
             assertEquals(UserProfileResponse("logto-1", "female", 65, 18, 45, 70), result)
         }
         asUser("logto-2") {
-            assertThrows(IllegalStateException::class.java) { tools.getProfile() }
+            assertThrows(IllegalStateException::class.java) { get.getProfile() }
         }
         assertEquals(1, profiles.entries.size)
     }
 
     @Test
     fun `tools reject missing authentication and invalid profile`() {
-        val tools = tools(MemoryProfiles())
-        assertThrows(IllegalStateException::class.java) { tools.getProfile() }
+        val profiles = MemoryProfiles()
+        val get = GetProfileMcpTool(GetProfileQueryHandler(profiles))
+        val save = SaveProfileMcpTool(SaveProfileCommandHandler(profiles))
+        assertThrows(IllegalStateException::class.java) { get.getProfile() }
         asUser("logto-1") {
             assertThrows(IllegalArgumentException::class.java) {
-                tools.saveProfile("other", 65, null, null, null)
+                save.saveProfile("other", 65, null, null, null)
             }
         }
     }

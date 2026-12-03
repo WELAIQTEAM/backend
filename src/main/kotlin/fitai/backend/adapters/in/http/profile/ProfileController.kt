@@ -1,5 +1,6 @@
 package fitai.backend.adapters.`in`.http.profile
 
+import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.core.application.commands.profile.SaveProfileCommand
 import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
 import fitai.backend.core.application.queries.profile.GetProfileQuery
@@ -15,20 +16,16 @@ class ProfileController(
     private val getProfileQueryHandler: GetProfileQueryHandler,
     private val saveProfileCommandHandler: SaveProfileCommandHandler,
 ) : ProfileApi {
-    override fun get(jwt: Jwt): ResponseEntity<UserProfileResponse> {
-        val userId = requireNotNull(jwt.subject)
-
-        return getProfileQueryHandler.handle(GetProfileQuery(userId = userId))
-            .fold(
-                onSuccess = {
-                    ResponseEntity.ok(
-                        UserProfileResponse(it.id, it.gender, it.weightKg, it.maxPushUps, it.benchPressKg, it.squatKg)
-                    )
-                },
-                onFailure = {
-                    throw ProfileHttpException(HttpStatus.NOT_FOUND, it)
-                }
-            )
+    override fun get(jwt: Jwt): ResponseEntity<Any> {
+        val query = GetProfileQuery(userId = requireNotNull(jwt.subject))
+        return getProfileQueryHandler.handle(query).fold(
+            onSuccess = {
+                ResponseEntity.ok(
+                    UserProfileResponse(it.id, it.gender, it.weightKg, it.maxPushUps, it.benchPressKg, it.squatKg)
+                )
+            },
+            onFailure = { ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorResponse(it)) },
+        )
     }
 
     override fun put(jwt: Jwt, body: SaveProfileRequest): ResponseEntity<SaveProfileResponse> {
