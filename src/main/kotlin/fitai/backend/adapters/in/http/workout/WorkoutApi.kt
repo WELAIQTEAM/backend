@@ -35,7 +35,7 @@ interface WorkoutApi {
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
         @RequestParam(name = "program_id", required = false) programId: UUID?,
-    ): ResponseEntity<List<WorkoutSummaryResponse>>
+    ): ResponseEntity<List<WorkoutResponse>>
 
     @Operation(summary = "Create a scheduled workout or start one now")
     @ApiResponses(value = [

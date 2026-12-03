@@ -21,8 +21,14 @@ class WorkoutController(
     private val changeExerciseRestHandler: ChangeExerciseRestHandler,
 ) : WorkoutApi {
     override fun list(
-        jwt: Jwt, status: List<String>?, scheduledFrom: String?, scheduledTo: String?, limit: Int, offset: Int, programId: UUID?,
-    ): ResponseEntity<List<WorkoutSummaryResponse>> {
+        jwt: Jwt,
+        status: List<String>?,
+        scheduledFrom: String?,
+        scheduledTo: String?,
+        limit: Int,
+        offset: Int,
+        programId: UUID?,
+    ): ResponseEntity<List<WorkoutResponse>> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
@@ -107,13 +113,19 @@ class WorkoutController(
         )
     }
 
-    override fun changePlannedExerciseRest(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: UpdateExerciseRestRequest): ResponseEntity<WorkoutResponse> {
+    override fun changePlannedExerciseRest(
+        jwt: Jwt,
+        workoutId: UUID,
+        plannedExerciseId: UUID,
+        body: UpdateExerciseRestRequest
+    ): ResponseEntity<WorkoutResponse> {
         val user = userId(jwt)
         val seconds = body.restSeconds ?: throw IllegalArgumentException("rest_seconds is required")
-        return changeExerciseRestHandler.handle(ChangeExerciseRestCommand(user, workoutId, plannedExerciseId, seconds)).fold(
-            onSuccess = { ResponseEntity.ok(workoutResponse(user, workoutId)) },
-            onFailure = { throw WorkoutHttpException(it) },
-        )
+        return changeExerciseRestHandler.handle(ChangeExerciseRestCommand(user, workoutId, plannedExerciseId, seconds))
+            .fold(
+                onSuccess = { ResponseEntity.ok(workoutResponse(user, workoutId)) },
+                onFailure = { throw WorkoutHttpException(it) },
+            )
     }
 
     override fun removePlannedExercise(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID): ResponseEntity<Void> =
@@ -125,7 +137,12 @@ class WorkoutController(
                 onFailure = { throw WorkoutHttpException(it) },
             )
 
-    override fun replacePlannedExercise(jwt: Jwt, workoutId: UUID, plannedExerciseId: UUID, body: ReplacePlannedExerciseRequest): ResponseEntity<WorkoutResponse> {
+    override fun replacePlannedExercise(
+        jwt: Jwt,
+        workoutId: UUID,
+        plannedExerciseId: UUID,
+        body: ReplacePlannedExerciseRequest
+    ): ResponseEntity<WorkoutResponse> {
         val userId = userId(jwt)
         return replacePlannedExerciseHandler.replacePlannedExercise(
             ReplacePlannedExerciseCommand(userId, workoutId, plannedExerciseId, body.exerciseId),
