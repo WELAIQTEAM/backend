@@ -2,6 +2,7 @@ package fitai.backend.adapters.`in`.http.workout
 
 import io.swagger.v3.oas.annotations.media.Schema
 
+import fitai.backend.core.domain.model.workout.Workout.Companion.MAX_TITLE_LENGTH
 import fitai.backend.core.application.commands.workout.PlannedExerciseCommand
 import fitai.backend.core.domain.model.workout.PlannedSetDraft
 import fitai.backend.core.domain.model.workout.SetKind
@@ -16,12 +17,18 @@ import java.util.UUID
 
 data class CreateWorkoutRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val programId: UUID,
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Workout title, 1 to $MAX_TITLE_LENGTH characters after trimming whitespace") val title: String,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: String? = null,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val startNow: Boolean = false,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val exercises: List<PlannedExerciseRequest> = emptyList(),
 )
-data class UpdateWorkoutRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String, @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val scheduledDate: String, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
+
+data class UpdateWorkoutRequest(
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Workout title, 1 to $MAX_TITLE_LENGTH characters after trimming whitespace") val title: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val scheduledDate: String,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null,
+)
+
 data class PlannedSetRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val setKind: String = "working",
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val minReps: Int? = null,

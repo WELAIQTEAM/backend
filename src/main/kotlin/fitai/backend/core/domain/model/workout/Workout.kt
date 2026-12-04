@@ -65,8 +65,8 @@ class Workout private constructor(
         if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
 
         val normalized = title.trim()
-        if (normalized.length !in 1..200) {
-            return fail("title.invalid", "Workout title must contain 1 to 200 characters")
+        if (normalized != this.title) {
+            validateTitle(normalized)?.let { return it }
         }
 
         this.title = normalized
@@ -447,6 +447,18 @@ class Workout private constructor(
         (execution.sets.mapNotNull { it.position }.maxOrNull() ?: -1) + 1
 
     companion object {
+        const val MAX_TITLE_LENGTH = 15
+        private const val LEGACY_TITLE_LIMIT = 200
+
+        private fun validateTitle(title: String, limit: Int = MAX_TITLE_LENGTH): DomainResult.Failure? {
+            val message = when {
+                title.isEmpty() -> "Workout title must not be blank"
+                title.codePointCount(0, title.length) > limit -> "Workout title is too long (maximum $limit characters)"
+                else -> return null
+            }
+            return DomainResult.Failure(error("title.invalid", message))
+        }
+
         /** Reconstitutes one persisted aggregate. A corrupt graph is rejected before it can be changed. */
         internal fun restore(
             programId: UUID,
@@ -462,7 +474,7 @@ class Workout private constructor(
             exerciseExecutions: List<ExerciseExecution>,
             supersets: Map<UUID, List<UUID>> = emptyMap(),
         ): DomainResult<Workout> {
-            val created = create(id, programId, userId, title, scheduledDate, startedAt)
+            val created = create(id, programId, userId, title, scheduledDate, startedAt, titleLimit = LEGACY_TITLE_LIMIT)
             if (created is DomainResult.Failure) return created
             val workout = (created as Success).value
             val finish = finishedAt?.let(::normalize)
@@ -552,13 +564,11 @@ class Workout private constructor(
             date: LocalDate?,
             at: Instant?,
             exercises: List<PlannedExerciseDraft> = emptyList(),
+            titleLimit: Int = MAX_TITLE_LENGTH,
         ): DomainResult<Workout> {
             if (userId.isBlank()) return fail("user_id.required", "User ID is required")
             val normalizedTitle = title.trim()
-            if (normalizedTitle.length !in 1..200) return fail(
-                "title.invalid",
-                "Workout title must contain 1 to 200 characters"
-            )
+            validateTitle(normalizedTitle, titleLimit)?.let { return it }
             val start = at?.let(::normalize)
             if (at != null && start == null) return fail("time.invalid", "Time is outside supported range")
             if (date == null && start == null) return fail(
