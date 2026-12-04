@@ -1,5 +1,6 @@
 package fitai.backend.config.security
 
+import fitai.backend.core.ports.account.AccountDeletionRepository
 import org.junit.jupiter.api.Test
 import fitai.backend.core.application.commands.agent.RecordAgentActivityHandler
 import org.springframework.test.context.bean.override.mockito.MockitoBean
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController
 )
 @Import(SecurityConfig::class)
 class McpMetadataTest {
+    @MockitoBean lateinit var accountDeletionRepository: AccountDeletionRepository
     @MockitoBean lateinit var activityHandler: RecordAgentActivityHandler
     @Autowired lateinit var mvc: MockMvc
 

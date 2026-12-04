@@ -4,11 +4,11 @@ import fitai.backend.core.application.queries.workout.CompletionPreviewDetail
 import fitai.backend.core.application.queries.workout.PendingSetDetail
 import fitai.backend.core.application.queries.workout.WorkoutDetail
 import fitai.backend.core.application.queries.workout.WorkoutSummary
+import fitai.backend.core.ports.workout.ScheduledDateOrder
 import fitai.backend.core.ports.workout.WorkoutReadRepository
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.time.LocalDate
 import java.time.Instant
 import java.util.UUID
 
@@ -30,11 +30,10 @@ class PostgresWorkoutReadRepository(
     override fun list(
         userId: String,
         status: List<String>?,
-        scheduledFrom: LocalDate?,
-        scheduledTo: LocalDate?,
         limit: Int,
         offset: Int,
         programId: UUID?,
+        scheduledDateOrder: ScheduledDateOrder,
     ): List<WorkoutDetail> {
         val where = mutableListOf("w.userId = :userId")
         if (programId != null) where += "w.programId = :programId"
@@ -50,18 +49,14 @@ class PostgresWorkoutReadRepository(
             }
             where += predicates.joinToString(" or ", "(", ")")
         }
-        if (scheduledFrom != null) where += "w.scheduledDate >= :scheduledFrom"
-        if (scheduledTo != null) where += "w.scheduledDate <= :scheduledTo"
         val query = em.createQuery(
             "select w from WorkoutJpaEntity w where ${where.joinToString(" and ")} " +
                 "order by case when w.scheduledDate is null then 1 else 0 end, " +
-                "w.scheduledDate desc, case when w.startedAt is null then 1 else 0 end, " +
+                "w.scheduledDate ${scheduledDateOrder.name}, case when w.startedAt is null then 1 else 0 end, " +
                 "w.startedAt desc, w.id",
             WorkoutJpaEntity::class.java,
         ).setParameter("userId", userId)
         if (programId != null) query.setParameter("programId", programId)
-        if (scheduledFrom != null) query.setParameter("scheduledFrom", scheduledFrom)
-        if (scheduledTo != null) query.setParameter("scheduledTo", scheduledTo)
         return query.setFirstResult(offset).setMaxResults(limit).resultList.map { it.toDetail() }
     }
 

@@ -172,7 +172,7 @@ PostgreSQL дополнительно обеспечивает:
 | Метод и маршрут | Назначение |
 | --- | --- |
 | `POST /workouts` | создать в указанной программе (`program_id` обязателен) по дате либо начать сразу (`start_now`) |
-| `GET /workouts` | список с фильтрами `status` (можно повторять: `status=scheduled&status=in_progress`; без параметра возвращаются все статусы), `program_id`, `scheduled_from`, `scheduled_to`, `limit` (1–100), `offset` (>=0) |
+| `GET /workouts` | список с фильтрами `status` (можно повторять: `status=scheduled&status=in_progress`; без параметра возвращаются все статусы), необязательный `program_id`, сортировка `sort=scheduledAt:asc` (по умолчанию) или `scheduledAt:desc` по запланированной дате (тренировки без даты в конце), `limit` (1–100), `offset` (>=0) |
 | `GET /workouts/{id}` | карточка, план и факт |
 | `PUT /workouts/{id}` | изменить заголовок, дату и заметки до старта |
 | `DELETE /workouts/{id}` | удалить при выполнении условия `can_delete` |

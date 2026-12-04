@@ -70,6 +70,13 @@ class SecurityConfigTest {
     }
 
     @Test
+    fun `MCP access tokens cannot authorize the HTTP account deletion endpoint`() {
+        val mcpToken = token(tokenAudience = mcpAudience)
+        assertFalse(config.tokenValidator(mcpAudience).validate(mcpToken).hasErrors())
+        assertTrue(validator.validate(mcpToken).hasErrors())
+    }
+
+    @Test
     fun `MCP tokens require the MCP audience`() {
         val mcpValidator = config.tokenValidator(mcpAudience)
         assertFalse(mcpValidator.validate(token(tokenAudience = mcpAudience)).hasErrors())

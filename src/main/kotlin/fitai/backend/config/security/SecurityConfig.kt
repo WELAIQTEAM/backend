@@ -1,5 +1,6 @@
 package fitai.backend.config.security
 
+import fitai.backend.core.ports.account.AccountDeletionRepository
 import fitai.backend.adapters.`in`.http.ErrorResponse
 import fitai.backend.adapters.`in`.mcp.McpAgentActivityFilter
 import fitai.backend.core.application.commands.agent.RecordAgentActivityHandler
@@ -22,6 +23,7 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler
@@ -42,7 +44,11 @@ class SecurityConfig @Autowired constructor(
 
     @Bean
     @Order(1)
-    fun mcpSecurityFilterChain(http: HttpSecurity, activityHandler: RecordAgentActivityHandler): SecurityFilterChain {
+    fun mcpSecurityFilterChain(
+        http: HttpSecurity,
+        activityHandler: RecordAgentActivityHandler,
+        accountDeletionRepository: AccountDeletionRepository,
+    ): SecurityFilterChain {
         http.securityMatcher("/mcp", "/.well-known/oauth-protected-resource/**")
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
@@ -53,7 +59,7 @@ class SecurityConfig @Autowired constructor(
             .with(McpServerOAuth2Configurer.mcpServerOAuth2()) {
                 it.authorizationServer(configuredIssuer.trimEnd('/'))
                     .resourcePath("/mcp")
-                    .jwtDecoder(createDecoder(mcpAudience))
+                    .jwtDecoder(createDecoder(mcpAudience, accountDeletionRepository))
                     .protectedResourceMetadataCustomizer { metadata ->
                         metadata.authorizationServer(configuredIssuer.trimEnd('/'))
                             .resourceName("Spring MCP Resource Server")
@@ -68,7 +74,7 @@ class SecurityConfig @Autowired constructor(
 
     @Bean
     @Order(2)
-    fun securityFilterChain(http: HttpSecurity, objectMapper: ObjectMapper): SecurityFilterChain {
+    fun securityFilterChain(http: HttpSecurity, objectMapper: ObjectMapper, jwtDecoder: JwtDecoder): SecurityFilterChain {
         http.csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
@@ -79,7 +85,7 @@ class SecurityConfig @Autowired constructor(
                     .anyRequest().authenticated()
             }
             .oauth2ResourceServer { resource ->
-                resource.jwt { jwt -> jwt.decoder(jwtDecoder()) }
+                resource.jwt { jwt -> jwt.decoder(jwtDecoder) }
                 resource.accessDeniedHandler { request, response, exception ->
                     BearerTokenAccessDeniedHandler().handle(request, response, exception)
                     if (request.requestURI.startsWith("/api/")) {
@@ -104,9 +110,9 @@ class SecurityConfig @Autowired constructor(
     }
 
     @Bean
-    fun jwtDecoder(): JwtDecoder = createDecoder(audience)
+    fun jwtDecoder(accountDeletionRepository: AccountDeletionRepository): JwtDecoder = createDecoder(audience, accountDeletionRepository)
 
-    private fun createDecoder(expectedAudience: String): JwtDecoder {
+    private fun createDecoder(expectedAudience: String, accountDeletionRepository: AccountDeletionRepository): JwtDecoder {
         val issuer = configuredIssuer.trimEnd('/')
         val decoder = NimbusJwtDecoder.withJwkSetUri("$issuer/jwks")
             .jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -115,7 +121,11 @@ class SecurityConfig @Autowired constructor(
         decoder.setJwtValidator(tokenValidator(expectedAudience))
         return JwtDecoder { token ->
             try {
-                decoder.decode(token)
+                decoder.decode(token).also { jwt ->
+                    if (accountDeletionRepository.deletionRequested(requireNotNull(jwt.subject))) {
+                        throw BadJwtException("Account deletion requested")
+                    }
+                }
             } catch (exception: JwtException) {
                 if (logAuthFailures) {
                     log.warn("JWT rejected: error_type={} (check token format, signature and JWKS availability; claim failures are logged separately)",

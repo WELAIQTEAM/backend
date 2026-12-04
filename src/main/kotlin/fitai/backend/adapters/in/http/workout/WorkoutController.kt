@@ -25,18 +25,16 @@ class WorkoutController(
     override fun list(
         jwt: Jwt,
         status: List<String>?,
-        scheduledFrom: String?,
-        scheduledTo: String?,
         limit: Int,
         offset: Int,
         programId: UUID?,
+        sort: String,
     ): ResponseEntity<*> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
             programId = programId,
-            scheduledFrom = scheduledFrom?.let(::parseWorkoutDate),
-            scheduledTo = scheduledTo?.let(::parseWorkoutDate),
+            sort = sort,
             limit = limit,
             offset = offset,
         )

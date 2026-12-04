@@ -441,7 +441,9 @@ class WorkoutJpaIntegrationTest {
 
         mvc.perform(request("scheduled", "in_progress").param("limit", "1").param("offset", "1"))
             .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].title").value("Active"))
+            .andExpect(jsonPath("$[0].title").value("Scheduled"))
+        mvc.perform(request("scheduled", "in_progress").param("sort", "scheduledAt:desc").param("offset", "1"))
+            .andExpect(status().isOk).andExpect(jsonPath("$[0].title").value("Active"))
         mvc.perform(request("scheduled", "in_progress"))
             .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(2))
         mvc.perform(request("finished"))
@@ -608,7 +610,7 @@ class WorkoutJpaIntegrationTest {
         )
         assertEquals("finished", reads.findById(userId, workout.id)!!.summary.status)
         assertEquals(emptyList<UUID>(), reads.completionPreview(userId, workout.id)!!.exercises)
-        assertEquals(1, reads.list(userId, listOf("finished"), null, null, 50, 0).size)
+        assertEquals(1, reads.list(userId, listOf("finished"), limit = 50, offset = 0).size)
         assertNull(reads.findById("another-user", workout.id))
 
         val removable = Workout.schedule(program(userId), userId, "Draft", LocalDate.of(2025, 1, 2)).getOrThrow()

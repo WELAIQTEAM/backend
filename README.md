@@ -143,3 +143,9 @@ sequenceDiagram
 - Адаптер хранения переводит между моделью хранения и доменными объектами либо прикладными DTO. Модель хранения не передаётся в домен.
 - Порт описывает потребность сценария, а не API конкретной библиотеки.
 - Транзакция команды охватывает весь обработчик, а не один метод адаптера хранения.
+
+## Удаление аккаунта
+
+`DELETE /api/v1/me` принимает access token пользователя. Идентификатор берётся из `sub`. Для работы endpoint задайте секреты `LOGTO_MANAGEMENT_CLIENT_ID` и `LOGTO_MANAGEMENT_CLIENT_SECRET` от M2M-приложения с доступом `all` к Logto Management API. Для self-hosted используется resource `https://default.logto.app/api` и адрес из `LOGTO_ISSUER` без суффикса `/oidc`. Для Logto Cloud задайте `LOGTO_MANAGEMENT_ENDPOINT` (стандартный адрес tenant) и `LOGTO_MANAGEMENT_RESOURCE`. [Настройка Logto Management API](https://docs.logto.io/integrate-logto/interact-with-management-api)
+
+После сохранения заявки API и MCP отклоняют старые токены пользователя. Ответ `202 Accepted` без тела означает, что аккаунт удалён в Logto и событие `account.deleted` записано в outbox. Обработчик очереди очищает профиль, тренировки, программы, прогресс и активность агента. При `503 account.deletion_pending` сервер сохраняет заявку и повторяет обращение к Logto в фоне. Служебная запись удаления и история outbox содержат идентификатор пользователя.

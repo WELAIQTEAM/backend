@@ -30,6 +30,7 @@ class ListWorkoutsMcpTool(
             userId = userId,
             programId = programId?.let { parseMcpUuid(it, "program_id") },
             status = status?.let { listOf(it) },
+            sort = "scheduledAt:desc",
             limit = limit.coerceIn(1, 100)
         )
         return listWorkouts.handle(query).fold(

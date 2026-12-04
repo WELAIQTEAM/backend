@@ -14,7 +14,6 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
-import java.time.LocalDate
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -25,12 +24,11 @@ class ListWorkoutsQueryHandlerTest {
 
     @Test
     fun `valid query forwards all filters and returns success`() {
-        val from = LocalDate.of(2026, 1, 1)
-        val to = LocalDate.of(2026, 2, 1)
-        val result = handler.handle(ListWorkoutsQuery("user", listOf("scheduled", "in_progress"), from, to, 10, 2))
+        val programId = UUID.randomUUID()
+        val result = handler.handle(ListWorkoutsQuery("user", listOf("scheduled", "in_progress"), limit = 10, offset = 2, programId = programId))
 
         assertEquals(DomainResult.success(emptyList<Any>()), result)
-        verify(repository).list("user", listOf("scheduled", "in_progress"), from, to, 10, 2)
+        verify(repository).list("user", listOf("scheduled", "in_progress"), limit = 10, offset = 2, programId = programId)
     }
 
     @Test
@@ -44,7 +42,7 @@ class ListWorkoutsQueryHandlerTest {
             listOf(PlannedExerciseDetail(UUID.randomUUID(), plannedId, 0, null, emptyList())),
             listOf(ExerciseExecutionDetail(UUID.randomUUID(), null, actualId, "performed", 0, null, emptyList())))
         val query = ListWorkoutsQuery("user")
-        `when`(repository.list("user", null, null, null, 50, 0)).thenReturn(listOf(workout))
+        `when`(repository.list("user", null, 50, 0)).thenReturn(listOf(workout))
         `when`(catalog.exercisesByIds(listOf(plannedId, actualId))).thenReturn(listOf(exercise(actualId), exercise(plannedId)))
 
         assertEquals(DomainResult.success(listOf(workout.copy(exercises = listOf(exercise(plannedId), exercise(actualId))))), handler.handle(query))
@@ -54,6 +52,7 @@ class ListWorkoutsQueryHandlerTest {
     fun `invalid filters return failures without querying repository`() {
         val cases = listOf(
             ListWorkoutsQuery("user", status = listOf("scheduled", "unknown")) to "workout.status.invalid",
+            ListWorkoutsQuery("user", sort = "invalid") to "workout.sort.invalid",
             ListWorkoutsQuery("user", limit = 0) to "workout.limit.invalid",
             ListWorkoutsQuery("user", limit = 101) to "workout.limit.invalid",
             ListWorkoutsQuery("user", offset = -1) to "workout.offset.invalid",

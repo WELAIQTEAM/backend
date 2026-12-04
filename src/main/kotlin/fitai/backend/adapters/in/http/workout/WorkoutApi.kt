@@ -30,11 +30,11 @@ interface WorkoutApi {
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
         @Parameter(description = "Filter by one or more statuses: scheduled, in_progress, finished, skipped. Repeat the parameter for multiple statuses; omit for all.", example = "scheduled")
         @RequestParam(name = "status", required = false) status: List<String>?,
-        @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
-        @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
         @RequestParam(name = "program_id", required = false) programId: UUID?,
+        @Parameter(description = "Order by scheduled date, with undated workouts last", schema = Schema(allowableValues = ["scheduledAt:asc", "scheduledAt:desc"]))
+        @RequestParam(name = "sort", defaultValue = "scheduledAt:asc") sort: String,
     ): ResponseEntity<*>
 
     @Operation(summary = "Create a scheduled workout or start one now")

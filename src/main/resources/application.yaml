@@ -10,6 +10,10 @@ spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
     default-property-inclusion: non_null
+  task:
+    scheduling:
+      pool:
+        size: 2
   datasource:
     url: ${FITAI_DB_URL:jdbc:postgresql://127.0.0.1:5432/fitai_backend}
     username: ${FITAI_DB_USER:fitness}
