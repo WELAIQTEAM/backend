@@ -1,5 +1,7 @@
 package fitai.backend.adapters.`in`.http.workout
 
+import com.fasterxml.jackson.annotation.JsonSetter
+import com.fasterxml.jackson.annotation.Nulls
 import io.swagger.v3.oas.annotations.media.Schema
 
 import fitai.backend.core.domain.model.workout.Workout.Companion.MAX_TITLE_LENGTH
@@ -15,7 +17,16 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
 
-data class CreateWorkoutRequest(val templateId: UUID)
+data class CreateWorkoutRequest(
+    val templateId: UUID,
+    @param:JsonSetter(contentNulls = Nulls.FAIL)
+    val replacements: List<StartExerciseReplacementRequest> = emptyList(),
+    @field:Schema(description = "All template exercise entry IDs in desired order, each exactly once")
+    @param:JsonSetter(contentNulls = Nulls.FAIL)
+    val exerciseOrder: List<UUID>? = null,
+)
+
+data class StartExerciseReplacementRequest(val templateExerciseId: UUID, val exerciseId: UUID)
 
 data class UpdateWorkoutRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Workout title, 1 to $MAX_TITLE_LENGTH characters after trimming whitespace") val title: String,

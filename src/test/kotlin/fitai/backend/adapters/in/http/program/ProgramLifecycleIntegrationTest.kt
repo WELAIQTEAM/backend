@@ -159,6 +159,56 @@ class ProgramLifecycleIntegrationTest {
             .andExpect(jsonPath("$.plan[0].sets[1].target_weight_kg").value(35))
     }
 
+    @Test
+    fun `customized start is atomic and replay returns the same workout after completion`() {
+        val program = draft()
+        val template = schedule(program)
+        val original = UUID.randomUUID()
+        val replacement = UUID.randomUUID()
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        jdbc.update("insert into exercise_categories(id,name) values (919111,'Start edits') on conflict do nothing")
+        for (exercise in listOf(original, replacement)) {
+            jdbc.update("insert into exercises(id,category_id,name,measurement_type) values (?,919111,?,'reps_weight')",
+                exercise, exercise.toString())
+        }
+        val templatePath = "/api/v1/programs/$program/workout-templates/$template"
+        request(put(templatePath), """{"title":"Session","exercises":[
+            {"template_exercise_id":"$first","exercise_id":"$original","rest_seconds":25},
+            {"template_exercise_id":"$second","exercise_id":"$original","rest_seconds":50}]}""").andExpect(status().isOk)
+        request(post("/api/v1/programs/$program/activate")).andExpect(status().isOk)
+        val key = UUID.randomUUID()
+        fun submit(payload: String) = request(post("/api/v1/workouts").header("Idempotency-Key", key), payload)
+        val body = """{"template_id":"$template","exercise_order":["$second","$first"],
+            "replacements":[{"template_exercise_id":"$second","exercise_id":"$replacement"}]}"""
+        submit(body.replace(first.toString(), second.toString())).andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("workout.exercise_order.invalid"))
+        submit("""{"template_id":"$template","replacements":[null]}""").andExpect(status().isUnprocessableContent)
+        submit("""{"template_id":"$template","replacements":[
+            {"template_exercise_id":"${UUID.randomUUID()}","exercise_id":"$replacement"}]}""")
+            .andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("workout.start.replacements.invalid"))
+        val response = submit(body).andExpect(status().isCreated)
+            .andExpect(jsonPath("$.plan[0].exercise_id").value(replacement.toString()))
+            .andExpect(jsonPath("$.plan[0].rest_seconds").value(50))
+            .andExpect(jsonPath("$.plan[1].exercise_id").value(original.toString()))
+            .andReturn().response
+        val workout = json.readTree(response.contentAsString)["id"].asText()
+        submit(body).andExpect(status().isCreated).andExpect(jsonPath("$.id").value(workout))
+        submit("""{"template_id":"$template"}""").andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("workout.start.key.conflict"))
+        request(get(templatePath)).andExpect(jsonPath("$.exercises[0].template_exercise_id").value(first.toString()))
+            .andExpect(jsonPath("$.exercises[1].exercise_id").value(original.toString()))
+        // Complete both exercises as skips using the IDs of the generated workout plan.
+        val plan = json.readTree(response.contentAsString)["plan"]
+        val skips = (0 until plan.size()).map { index -> plan[index]["id"].asString() }
+        request(post("/api/v1/workouts/$workout/finish"),
+            """{"confirm_skips":true,"skip_planned_exercise_ids":${json.writeValueAsString(skips)}}""")
+            .andExpect(status().isOk)
+        submit(body).andExpect(status().isCreated).andExpect(jsonPath("$.id").value(workout))
+            .andExpect(jsonPath("$.status").value("finished"))
+    }
+
     companion object {
         @JvmStatic
         @DynamicPropertySource

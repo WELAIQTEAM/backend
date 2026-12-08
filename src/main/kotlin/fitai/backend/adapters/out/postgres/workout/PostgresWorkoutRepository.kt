@@ -1,7 +1,9 @@
 package fitai.backend.adapters.out.postgres.workout
 
 import fitai.backend.core.domain.model.workout.Workout
+import fitai.backend.core.ports.workout.RecordedWorkoutStart
 import fitai.backend.core.ports.workout.WorkoutRepository
+import org.springframework.jdbc.core.JdbcTemplate
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Repository
@@ -11,9 +13,19 @@ import java.util.UUID
 
 @Repository
 class PostgresWorkoutRepository(
+    private val jdbc: JdbcTemplate,
     private val em: EntityManager,
     private val workoutJpaRepository: WorkoutJpaRepository,
 ) : WorkoutRepository {
+    override fun findStart(userId: String, key: UUID): RecordedWorkoutStart? =
+        jdbc.query("select id, start_signature from workouts where user_id = ? and start_key = ?", { row, _ ->
+            RecordedWorkoutStart(row.getObject("id", UUID::class.java), row.getString("start_signature"))
+        }, userId, key).singleOrNull()
+
+    override fun recordStart(workoutId: UUID, key: UUID, signature: String) {
+        check(jdbc.update("update workouts set start_key = ?, start_signature = ? where id = ?", key, signature, workoutId) == 1)
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findInProgress(userId: String): Workout? =
         workoutJpaRepository.findFirstByUserIdAndStartedAtIsNotNullAndFinishedAtIsNullOrderByStartedAt(userId)?.toDomain()

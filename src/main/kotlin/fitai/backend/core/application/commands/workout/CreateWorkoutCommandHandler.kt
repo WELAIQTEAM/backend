@@ -1,5 +1,6 @@
 package fitai.backend.core.application.commands.workout
 
+import fitai.backend.core.domain.model.template.StartExerciseReplacement
 import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.core.ports.program.ProgramRepository
 import fitai.backend.core.ports.template.TemplateRepository
@@ -12,7 +13,20 @@ import java.time.Clock
 import java.time.ZoneOffset
 import java.util.UUID
 
-data class CreateWorkoutCommand(val userId: String, val templateId: UUID)
+data class CreateWorkoutCommand(
+    val userId: String,
+    val templateId: UUID,
+    val replacements: List<StartExerciseReplacement> = emptyList(),
+    val exerciseOrder: List<UUID>? = null,
+    val idempotencyKey: UUID? = null,
+) {
+    // UUIDs have fixed string representations. Order matters only for the exercise order.
+    fun requestSignature(): String {
+        val swaps = replacements.sortedBy { it.templateExerciseId }
+            .joinToString(",") { "${it.templateExerciseId}=${it.exerciseId}" }
+        return "$templateId|$swaps|${exerciseOrder?.joinToString(",") ?: "default"}"
+    }
+}
 
 @Service
 class CreateWorkoutCommandHandler(
@@ -25,6 +39,13 @@ class CreateWorkoutCommandHandler(
     @Transactional
     fun create(command: CreateWorkoutCommand): DomainResult<UUID> {
         if (!programRepository.lockOwner(command.userId)) return DomainResult.failure("profile.required", "Create your profile first")
+        val key = command.idempotencyKey
+        if (key != null) {
+            workoutRepository.findStart(command.userId, key)?.let { previous ->
+                return if (previous.signature == command.requestSignature()) DomainResult.success(previous.workoutId)
+                else DomainResult.failure("workout.start.key.conflict", "Idempotency key already used for a different start")
+            }
+        }
         val template = templateRepository.find(command.userId, command.templateId)
             ?: return DomainResult.failure("template.not_found", "Workout template was not found")
         val program = requireNotNull(programRepository.find(command.userId, template.programId))
@@ -32,11 +53,15 @@ class CreateWorkoutCommandHandler(
         val today = now.atZone(ZoneOffset.UTC).toLocalDate()
         return program.checkStart(today).flatMap { program.checkDate(today) }.flatMap {
             workoutRepository.findInProgress(command.userId)?.let { return activeWorkoutFailure(it.id) }
-            templateRepository.resolve(template).plan(exerciseCatalog::measurementType).map { plan ->
-                val workout = Workout.startFromTemplate(command.userId, program.id, template.id, template.title, plan, now)
-                workoutRepository.save(workout)
-                workout.id
-            }
+            templateRepository.resolve(template)
+                .customizeStart(command.replacements, command.exerciseOrder)
+                .flatMap { it.plan(exerciseCatalog::measurementType) }
+                .map { plan ->
+                    val workout = Workout.startFromTemplate(command.userId, program.id, template.id, template.title, plan, now)
+                    workoutRepository.save(workout)
+                    if (key != null) workoutRepository.recordStart(workout.id, key, command.requestSignature())
+                    workout.id
+                }
         }
     }
 }

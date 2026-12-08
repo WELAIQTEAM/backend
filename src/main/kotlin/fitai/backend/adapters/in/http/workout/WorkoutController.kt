@@ -2,6 +2,7 @@ package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.core.application.commands.workout.*
 import fitai.backend.core.application.queries.workout.*
+import fitai.backend.core.domain.model.template.StartExerciseReplacement
 import fitai.backend.shared.domain.fold
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
@@ -50,8 +51,14 @@ class WorkoutController(
             )
     }
 
-    override fun create(jwt: Jwt, body: CreateWorkoutRequest): ResponseEntity<*> {
-        val query = CreateWorkoutCommand(userId = userId(jwt), templateId = body.templateId)
+    override fun create(jwt: Jwt, key: UUID?, body: CreateWorkoutRequest): ResponseEntity<*> {
+        val query = CreateWorkoutCommand(
+            userId = userId(jwt),
+            templateId = body.templateId,
+            replacements = body.replacements.map { StartExerciseReplacement(it.templateExerciseId, it.exerciseId) },
+            exerciseOrder = body.exerciseOrder,
+            idempotencyKey = key,
+        )
         return createWorkoutCommandHandler.create(query).fold(
             onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(workoutResponse(query.userId, it)) },
             onFailure = { workoutErrorResponse(request, workoutStatus(it), it) },

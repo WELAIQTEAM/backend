@@ -41,18 +41,22 @@ interface WorkoutApi {
         @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
     ): ResponseEntity<*>
 
-    @Operation(summary = "Start a workout from a template")
+    @Operation(summary = "Start a workout from a template", description = "Optional replacements and exercise_order apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "404", description = "Template or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "409", description = "Program state, missing profile or another workout in progress", content = [Content(
+        ApiResponse(responseCode = "409", description = "Key reused with different input, program state, missing profile or another workout in progress", content = [Content(
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(name = "Active workout", value = """{"code":"workout.already_in_progress","detail":"Finish the current workout before starting another one","meta":{"workoutId":"a5b3e6d8-50c5-4a77-85af-0c8b59d8012c"}}""")],
         )]),
         ApiResponse(responseCode = "422", description = "Invalid workout", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PostMapping
-    fun create(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @RequestBody body: CreateWorkoutRequest): ResponseEntity<*>
+    fun create(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
+        @RequestHeader(name = "Idempotency-Key", required = false) key: UUID?,
+        @RequestBody body: CreateWorkoutRequest,
+    ): ResponseEntity<*>
 
     @Operation(summary = "Get a workout")
     @ApiResponses(value = [

@@ -13,6 +13,8 @@ data class TemplateExercise(val exerciseId: UUID, val templateExerciseId: UUID =
     val notes: String? = null, val restSeconds: Int = 0, val sets: List<TemplateSet> = emptyList(),
     val supersetId: UUID? = null)
 
+data class StartExerciseReplacement(val templateExerciseId: UUID, val exerciseId: UUID)
+
 data class PreviousSetKey(val templateExerciseId: UUID, val exerciseId: UUID, val position: Int)
 
 data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String, val exercises: List<TemplateExercise>) {
@@ -24,6 +26,23 @@ data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String,
             }
             exercise.copy(sets = sets)
         })
+
+    fun customizeStart(
+        replacements: List<StartExerciseReplacement>,
+        exerciseOrder: List<UUID>?,
+    ): DomainResult<WorkoutTemplate> {
+        val entries = exercises.associateBy { it.templateExerciseId }
+        val swaps = replacements.associate { it.templateExerciseId to it.exerciseId }
+        if (swaps.size != replacements.size || !entries.keys.containsAll(swaps.keys))
+            return DomainResult.failure("workout.start.replacements.invalid", "Each replacement must identify a distinct template entry")
+        if (exerciseOrder != null && (exerciseOrder.size != entries.size || exerciseOrder.toSet() != entries.keys))
+            return DomainResult.failure("workout.exercise_order.invalid", "Provide each template entry exactly once")
+
+        val ordered = exerciseOrder?.map(entries::getValue) ?: exercises
+        return DomainResult.success(copy(exercises = ordered.map { entry ->
+            swaps[entry.templateExerciseId]?.let { entry.copy(exerciseId = it) } ?: entry
+        }))
+    }
 
     fun plan(measurementType: (UUID) -> MeasurementType?): DomainResult<WorkoutPlan> {
         Workout.validateTitle(title)?.let { return it }
