@@ -90,7 +90,7 @@ class OpenApiNamingTest {
 
         val id = UUID.randomUUID()
         val workout = WorkoutResponse(
-            UUID.randomUUID(), id, "Training", null, 0, null, null, "in_progress",
+            null, UUID.randomUUID(), id, "Training", null, 0, null, null, "in_progress",
             listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", 0, 10, null, null, null)))),
             emptyList(),
             emptyList(),

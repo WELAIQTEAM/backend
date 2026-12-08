@@ -15,13 +15,7 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
 
-data class CreateWorkoutRequest(
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val programId: UUID,
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Workout title, 1 to $MAX_TITLE_LENGTH characters after trimming whitespace") val title: String,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: String? = null,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val startNow: Boolean = false,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val exercises: List<PlannedExerciseRequest> = emptyList(),
-)
+data class CreateWorkoutRequest(val templateId: UUID)
 
 data class UpdateWorkoutRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Workout title, 1 to $MAX_TITLE_LENGTH characters after trimming whitespace") val title: String,

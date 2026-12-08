@@ -35,11 +35,15 @@ interface WorkoutApi {
         @RequestParam(name = "program_id", required = false) programId: UUID?,
         @Parameter(description = "Order by scheduled date, with undated workouts last", schema = Schema(allowableValues = ["scheduledAt:asc", "scheduledAt:desc"]))
         @RequestParam(name = "sort", defaultValue = "scheduledAt:asc") sort: String,
+        @Parameter(description = "Earliest scheduled date, inclusive", schema = Schema(type = "string", format = "date"))
+        @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
+        @Parameter(description = "Latest scheduled date, inclusive", schema = Schema(type = "string", format = "date"))
+        @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
     ): ResponseEntity<*>
 
-    @Operation(summary = "Create a scheduled workout or start one now")
+    @Operation(summary = "Start a workout from a template")
     @ApiResponses(value = [
-        ApiResponse(responseCode = "404", description = "Program or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Template or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
         ApiResponse(responseCode = "409", description = "Program state, missing profile or another workout in progress", content = [Content(
             schema = Schema(implementation = ErrorResponse::class),
@@ -48,7 +52,7 @@ interface WorkoutApi {
         ApiResponse(responseCode = "422", description = "Invalid workout", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PostMapping
-    fun create(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @RequestBody body: CreateWorkoutRequest): ResponseEntity<WorkoutResponse>
+    fun create(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @RequestBody body: CreateWorkoutRequest): ResponseEntity<*>
 
     @Operation(summary = "Get a workout")
     @ApiResponses(value = [
@@ -101,10 +105,6 @@ interface WorkoutApi {
     @Operation(summary = "Dissolve a planned superset and keep its exercises")
     @DeleteMapping("/{workoutId}/supersets/{supersetId}")
     fun removeSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable supersetId: UUID): ResponseEntity<WorkoutResponse>
-
-    @Operation(summary = "Start a scheduled workout")
-    @PostMapping("/{workoutId}/start")
-    fun start(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<WorkoutResponse>
 
     @Operation(summary = "Add an exercise to an in-progress workout")
     @PostMapping("/{workoutId}/planned-exercises")

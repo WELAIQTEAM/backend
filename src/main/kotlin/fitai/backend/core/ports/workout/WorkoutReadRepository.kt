@@ -4,6 +4,7 @@ import fitai.backend.core.application.queries.workout.CompletionPreviewDetail
 import fitai.backend.core.application.queries.workout.WorkoutDetail
 import fitai.backend.core.application.queries.workout.WorkoutSummary
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 enum class ScheduledDateOrder { ASC, DESC }
@@ -23,6 +24,8 @@ interface WorkoutReadRepository {
         offset: Int,
         programId: UUID? = null,
         scheduledDateOrder: ScheduledDateOrder = ScheduledDateOrder.ASC,
+        scheduledFrom: LocalDate? = null,
+        scheduledTo: LocalDate? = null,
     ): List<WorkoutDetail>
 
     fun findById(userId: String, workoutId: UUID): WorkoutDetail?

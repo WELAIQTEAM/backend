@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
-@RestControllerAdvice(assignableTypes = [ProgramController::class])
+@RestControllerAdvice(assignableTypes = [ProgramController::class, fitai.backend.adapters.`in`.http.template.TemplateController::class])
 class ProgramHttpAdvice {
     @ExceptionHandler(HttpMessageNotReadableException::class, MethodArgumentTypeMismatchException::class, MissingRequestHeaderException::class)
     fun invalidInput() = ResponseEntity.unprocessableContent().body(ErrorResponse("program.request.invalid", "Invalid program request"))

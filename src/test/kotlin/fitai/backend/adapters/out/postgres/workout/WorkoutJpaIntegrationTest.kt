@@ -92,7 +92,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
         jdbc.update("insert into exercise_categories(id, name) values (919099, 'Progress events')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919099, 'Test', 'reps')", exercise)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(user, program(user), "Workout", startNow = true)).getOrThrow()
+        val workoutId = startFromTemplate(user, program(user))
         val planned = commands.addExercise(AddWorkoutExerciseCommand(user, workoutId, exercise)).getOrThrow()
         commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(user, workoutId, planned, null, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
         commands.finish(FinishWorkoutCommand(user, workoutId, false, emptyList(), emptyList())).getOrThrow()
@@ -109,7 +109,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
         jdbc.update("insert into exercise_categories(id, name) values (919092, 'Extra exercise HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919092, 'Test', 'reps')", exercise)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(user, program(user), "Workout", startNow = true)).getOrThrow()
+        val workoutId = startFromTemplate(user, program(user))
         val added = mvc.perform(post("/api/v1/workouts/$workoutId/planned-exercises").with(jwt().jwt { it.subject(user) })
             .contentType(MediaType.APPLICATION_JSON).content("""{"exercise_id":"$exercise"}"""))
             .andExpect(status().isCreated).andReturn()
@@ -146,9 +146,9 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
         jdbc.update("insert into exercise_categories(id, name) values (919093, 'Rest HTTP')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919093, 'Test', 'reps')", exercise)
+        val template = createTemplate(user, "Rest", """[{"exercise_id":"$exercise","rest_seconds":90}]""")
         val result = mvc.perform(post("/api/v1/workouts").with(jwt().jwt { it.subject(user) })
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"program_id":"${program(user)}","title":"Rest","scheduled_date":"2025-01-01","exercises":[{"exercise_id":"$exercise","rest_seconds":90}]}"""))
+            .contentType(MediaType.APPLICATION_JSON).content("""{"template_id":"$template"}"""))
             .andExpect(status().isCreated).andExpect(jsonPath("$.plan[0].rest_seconds").value(90)).andReturn()
         val mapper = com.fasterxml.jackson.databind.ObjectMapper()
         val body = mapper.readTree(result.response.contentAsString)
@@ -369,7 +369,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into exercises(id, category_id, name, measurement_type, description, video_url) values (?, 919003, 'Press', 'reps', 'Full description', 'https://example.com/video')", plannedId)
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919003, 'Replacement', 'reps')", replacementId)
         jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919003, 'overview', 75)", plannedId)
-        val workoutId = createWorkout.create(CreateWorkoutCommand(userId, program(userId), "Strength", LocalDate.of(2025, 1, 1))).getOrThrow()
+        val workoutId = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow().also(workouts::save).id
         commands.replacePlan(ReplaceWorkoutPlanCommand(userId, workoutId, listOf(
             PlannedExerciseCommand(plannedId), PlannedExerciseCommand(plannedId),
         ))).getOrThrow()
@@ -385,7 +385,7 @@ class WorkoutJpaIntegrationTest {
                 .andExpect(jsonPath("$.exercises[0].muscles[0].muscle_id").value(919003))
         }
         checkPlanned("/api/v1/workouts/$workoutId")
-        checkPlanned("/api/v1/workouts/$workoutId/start", start = true)
+        commands.start(WorkoutByIdCommand(userId, workoutId)).getOrThrow()
         commands.recordPlannedExerciseSet(RecordPlannedExerciseSetCommand(userId, workoutId, reads.findById(userId, workoutId)!!.plan.first().id, replacementId, SetValues(SetOutcome.PERFORMED, reps = 10))).getOrThrow()
         val detail = mvc.perform(get("/api/v1/workouts/$workoutId").with(jwt().jwt { it.subject(userId) }))
             .andExpect(status().isOk)
@@ -406,7 +406,7 @@ class WorkoutJpaIntegrationTest {
         mvc.perform(post("/api/v1/workouts")
             .with(jwt().jwt { it.subject(userId) })
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"program_id":"${program(userId)}","title":"Strength","scheduled_date":"2025-01-01"}"""))
+            .content("""{"template_id":"${createTemplate(userId, "Strength")}"}"""))
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.title").value("Strength"))
             .andExpect(jsonPath("$.exercises.length()").value(0))
@@ -446,6 +446,16 @@ class WorkoutJpaIntegrationTest {
             .andExpect(status().isOk).andExpect(jsonPath("$[0].title").value("Active"))
         mvc.perform(request("scheduled", "in_progress"))
             .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(2))
+        mvc.perform(request("scheduled", "in_progress").param("scheduled_from", "2025-01-03"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Scheduled"))
+        mvc.perform(request("scheduled", "in_progress").param("scheduled_to", "2025-01-02"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Active"))
+        mvc.perform(request("scheduled", "in_progress").param("scheduled_from", "2025-01-02")
+            .param("scheduled_to", "2025-01-03").param("sort", "scheduledAt:desc").param("limit", "1"))
+            .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].title").value("Scheduled"))
         mvc.perform(request("finished"))
             .andExpect(status().isOk).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].title").value("Finished"))
@@ -468,9 +478,7 @@ class WorkoutJpaIntegrationTest {
         jdbc.update("insert into muscles(id, name) values (919002, 'Chest')")
         jdbc.update("insert into exercise_muscles(exercise_id, muscle_id, profile_kind, display_percentage) values (?, 919002, 'overview', 75)", exerciseId)
 
-        val workoutId = createWorkout.create(CreateWorkoutCommand(
-            userId, program(userId), "Strength", LocalDate.of(2025, 1, 1),
-        )).getOrThrow()
+        val workoutId = Workout.schedule(program(userId), userId, "Strength", LocalDate.of(2025, 1, 1)).getOrThrow().also(workouts::save).id
         assertNull(workouts.findForUpdate("another-user", workoutId))
         val missingExercise = commands.replacePlan(ReplaceWorkoutPlanCommand(
             userId, workoutId, listOf(PlannedExerciseCommand(UUID.randomUUID())),
@@ -663,6 +671,20 @@ class WorkoutJpaIntegrationTest {
             select count(*) from workouts w join training_programs p on w.program_id=p.id
             where p.closure_reason='all_workouts_terminal' and p.closed_at='2026-03-30 11:00Z'
         """, Int::class.java))
+    }
+
+    private fun createTemplate(user: String, title: String, exercises: String = "[]"): UUID {
+        val response = mvc.perform(post("/api/v1/programs/${program(user)}/workout-templates")
+            .with(jwt().jwt { it.subject(user) }).contentType(MediaType.APPLICATION_JSON)
+            .content("""{"title":"$title","exercises":$exercises}"""))
+            .andExpect(status().isCreated).andReturn()
+        return UUID.fromString(com.fasterxml.jackson.databind.ObjectMapper().readTree(response.response.contentAsString)["id"].asText())
+    }
+
+    private fun startFromTemplate(user: String, programId: UUID): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update("insert into workout_templates(id,program_id,title,exercises) values (?,?,'Workout','[]')", id, programId)
+        return createWorkout.create(CreateWorkoutCommand(user, id)).getOrThrow()
     }
 
     private fun program(userId: String): UUID {

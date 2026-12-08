@@ -1,28 +1,18 @@
 package fitai.backend.adapters.`in`.mcp.workout
 
 import fitai.backend.adapters.`in`.http.workout.WorkoutResponse
-import fitai.backend.adapters.`in`.mcp.parseMcpUuid
-import fitai.backend.core.application.commands.workout.WorkoutByIdCommand
-import fitai.backend.core.application.commands.workout.WorkoutCommandHandler
+import fitai.backend.adapters.`in`.mcp.program.failure
+import fitai.backend.core.application.commands.workout.*
 import fitai.backend.shared.domain.fold
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
+import java.util.UUID
 
 @Component
-class StartWorkoutMcpTool(
-    private val commands: WorkoutCommandHandler,
-    private val workout: WorkoutMcpSupport,
-) {
-    @McpTool(name = "start_workout", description = "Start an existing scheduled workout and freeze its plan.")
-    fun startWorkout(@McpToolParam(description = "UUID of the workout") workoutId: String): WorkoutResponse {
-        val id = parseMcpUuid(workoutId, "workout_id")
-        val userId = workout.userId()
-        val command = WorkoutByIdCommand(userId, id)
-
-        return commands.start(command).fold(
-            onSuccess = { workout.response(id) },
-            onFailure = { throw IllegalArgumentException(it.message) },
-        )
-    }
+class StartWorkoutMcpTool(private val handler: CreateWorkoutCommandHandler, private val workout: WorkoutMcpSupport) {
+    @McpTool(name = "start_workout", description = "Start a workout using the resolved plan of the selected template.")
+    fun startWorkout(
+        @McpToolParam(description = "Template UUID") templateId: UUID): WorkoutResponse =
+        handler.create(CreateWorkoutCommand(workout.userId(), templateId)).fold(workout::response, ::failure)
 }

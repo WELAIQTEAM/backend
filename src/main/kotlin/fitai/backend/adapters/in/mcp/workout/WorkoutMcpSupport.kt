@@ -34,12 +34,6 @@ class WorkoutMcpSupport(
     }
 }
 
-internal fun parseWorkoutDate(value: String): java.time.LocalDate = try {
-    java.time.LocalDate.parse(value)
-} catch (_: java.time.format.DateTimeParseException) {
-    throw IllegalArgumentException("Date must be YYYY-MM-DD")
-}
-
 internal fun parseWorkoutInstant(value: Long): Instant {
     require(value in 0..253_402_300_799_999L) { "Time must be Unix milliseconds" }
     return Instant.ofEpochMilli(value)

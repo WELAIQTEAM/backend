@@ -30,7 +30,7 @@ class ReplaceProgramHandler(
         if (old.id == draft.id || draft.activatedAt != null) return programConflict("Replacement must be another draft")
         val at = clock.instant()
         return old.close(at, "replaced", programRepository.running(old.id)).flatMap { closed ->
-            draft.activate(at, programRepository.counts(draft.id)).map { activated ->
+            draft.activate(at).map { activated ->
                 programClosure.saveAndSkip(closed, at)
                 programRepository.saveLifecycle(activated)
                 programRepository.recordReplacement(query.userId, query.key, replacement, at)

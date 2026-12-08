@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import fitai.backend.core.domain.model.program.*
 import fitai.backend.core.ports.program.ProgramRepository
-import fitai.backend.core.application.commands.program.ProgramClosure
 import fitai.backend.core.domain.model.workout.events.WorkoutStatusChanged
 import org.springframework.context.ApplicationEventPublisher
 import java.time.LocalDate
@@ -23,7 +22,6 @@ import java.util.*
 class WorkoutCommandHandler(
     private val workouts: WorkoutRepository,
     private val programRepository: ProgramRepository,
-    private val programClosure: ProgramClosure,
     private val events: ApplicationEventPublisher,
     private val exercises: WorkoutExerciseCatalog,
     private val clock: Clock,
@@ -76,12 +74,7 @@ class WorkoutCommandHandler(
         val workout = workouts.findForUpdate(command.userId, command.workoutId)
             ?: return failure("not_found", "Workout was not found")
         if (!workout.canDelete()) return failure("delete.forbidden", "Only a scheduled workout can be deleted")
-        val program = programRepository.find(command.userId, workout.programId) ?: return missingProgram()
-        if (program.activatedAt != null && programRepository.counts(program.id).total <= 1) {
-            return programConflict("An activated program must retain at least one workout")
-        }
         workouts.delete(workout)
-        programClosure.closeIfComplete(program, clock.instant())
         return DomainResult.Success(Unit)
     }
 

@@ -22,7 +22,7 @@ class ActivateProgramHandler(
     fun handle(query: ActivateProgramCommand): DomainResult<ProgramView> {
         programRepository.lockOwner(query.userId)
         val program = programRepository.find(query.userId, query.programId) ?: return missingProgram()
-        return program.activate(clock.instant(), programRepository.counts(program.id)).map {
+        return program.activate(clock.instant()).map {
             programRepository.saveLifecycle(it)
             programRepository.view(it, LocalDate.now(clock))
         }

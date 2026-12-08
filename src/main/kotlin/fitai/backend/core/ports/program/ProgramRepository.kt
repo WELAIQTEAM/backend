@@ -10,6 +10,7 @@ interface ProgramRepository {
     fun find(userId: String, id: UUID): TrainingProgram?
     fun list(userId: String): List<TrainingProgram>
     fun create(program: TrainingProgram)
+    fun setSchedule(programId: UUID, schedule: ProgramSchedule)
     fun saveLifecycle(program: TrainingProgram)
     fun counts(id: UUID): WorkoutCounts
     fun running(id: UUID): UUID?

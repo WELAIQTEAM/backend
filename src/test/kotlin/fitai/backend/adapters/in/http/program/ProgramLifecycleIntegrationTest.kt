@@ -47,19 +47,26 @@ class ProgramLifecycleIntegrationTest {
     }
 
     private fun schedule(program: String): String {
-        val response = request(post("/api/v1/workouts"),
-            """{"program_id":"$program","title":"Session","scheduled_date":"$today"}""")
-            .andExpect(status().isCreated).andExpect(jsonPath("$.program_id").value(program)).andReturn()
+        val response = request(post("/api/v1/programs/$program/workout-templates"), """{"title":"Session"}""")
+            .andExpect(status().isCreated).andReturn()
+        val id = json.readTree(response.response.contentAsString)["id"].asText()
+        request(put("/api/v1/programs/$program/schedule"), """{"weekdays":[1,3,5],"template_ids":["$id"]}""")
+            .andExpect(status().isOk)
+        return id
+    }
+
+    private fun start(template: String): String {
+        val response = request(post("/api/v1/workouts"), """{"template_id":"$template"}""")
+            .andExpect(status().isCreated).andExpect(jsonPath("$.template_id").value(template)).andReturn()
         return json.readTree(response.response.contentAsString)["id"].asText()
     }
 
     @Test
     fun `replace after a running workout completes retries safely and preserves finished results`() {
         val old = draft()
-        val session = schedule(old)
-        val remaining = schedule(old)
+        val template = schedule(old)
         request(post("/api/v1/programs/$old/activate")).andExpect(status().isOk)
-        request(post("/api/v1/workouts/$session/start")).andExpect(status().isOk)
+        val session = start(template)
         val next = draft()
         schedule(next)
         val key = UUID.randomUUID().toString()
@@ -73,43 +80,27 @@ class ProgramLifecycleIntegrationTest {
         repeat(2) { replaceWith(next).andExpect(status().isOk).andExpect(jsonPath("$.new_program_id").value(next)) }
         replaceWith(old).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("program.key.conflict"))
         request(get("/api/v1/programs/$old")).andExpect(jsonPath("$.counts.finished").value(1))
-            .andExpect(jsonPath("$.counts.skipped").value(1)).andExpect(jsonPath("$.closure_reason").value("replaced"))
-        request(get("/api/v1/workouts").param("program_id", old).param("status", "skipped"))
-            .andExpect(jsonPath("$[0].id").value(remaining)).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$.counts.skipped").value(0)).andExpect(jsonPath("$.closure_reason").value("replaced"))
         request(get("/api/v1/programs/$next")).andExpect(jsonPath("$.status").value("active"))
         request(post("/api/v1/programs/$next/end-early")).andExpect(status().isOk)
         request(get("/api/v1/programs/$next")).andExpect(jsonPath("$.closure_reason").value("ended_early"))
     }
 
     @Test
-    fun `draft may be emptied and deleting last pending session closes the active program`() {
+    fun `start requires activation and finishing leaves the program active`() {
         val id = draft()
-        val first = schedule(id)
-        request(post("/api/v1/workouts/$first/start")).andExpect(status().isConflict)
-        request(delete("/api/v1/workouts/$first")).andExpect(status().isNoContent)
         request(post("/api/v1/programs/$id/activate")).andExpect(status().isConflict)
-        val session = schedule(id)
+        val template = schedule(id)
+        request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isConflict)
         request(post("/api/v1/programs/$id/activate")).andExpect(status().isOk)
-        request(delete("/api/v1/workouts/$session")).andExpect(status().isConflict)
-        val remaining = schedule(id)
-        request(post("/api/v1/workouts/$session/start")).andExpect(status().isOk)
+        val session = start(template)
+        request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isConflict)
+            .andExpect(jsonPath("$.meta.workoutId").value(session))
+        jdbc.update("update training_programs set start_date=? where id=?", today.minusWeeks(2), UUID.fromString(id))
         request(post("/api/v1/workouts/$session/finish"), "{}").andExpect(status().isOk)
         request(get("/api/v1/programs/$id")).andExpect(jsonPath("$.status").value("active"))
-        request(delete("/api/v1/workouts/$remaining")).andExpect(status().isNoContent)
-        request(get("/api/v1/programs/$id")).andExpect(jsonPath("$.closure_reason").value("all_workouts_terminal"))
-    }
-
-    @Test
-    fun `finishing the last open workout immediately closes only its program`() {
-        val first = draft()
-        val second = draft()
-        val session = schedule(first)
-        schedule(second)
-        listOf(first, second).forEach { request(post("/api/v1/programs/$it/activate")).andExpect(status().isOk) }
-        request(post("/api/v1/workouts/$session/start")).andExpect(status().isOk)
-        request(post("/api/v1/programs/$second/end-early")).andExpect(status().isOk)
-        request(post("/api/v1/workouts/$session/finish"), "{}").andExpect(status().isOk)
-        request(get("/api/v1/programs/$first")).andExpect(jsonPath("$.closure_reason").value("all_workouts_terminal"))
+        request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("program.date.invalid"))
     }
 
     @Test
@@ -127,9 +118,45 @@ class ProgramLifecycleIntegrationTest {
         }
         val program = call("create_program", """{"body":{"title":"MCP program","startDate":"$today","durationWeeks":1}}""")
         val id = program["id"].asText()
-        call("schedule_workout", """{"programId":"$id","title":"Session","scheduledDate":"$today"}""")
+        val template = call("create_workout_template", """{"programId":"$id","body":{"title":"Session"}}""")["id"].asText()
+        call("set_program_schedule", """{"programId":"$id","weekdays":[1],"templateIds":["$template"]}""")
         val activated = call("activate_program", """{"programId":"$id"}""")
         org.junit.jupiter.api.Assertions.assertEquals("active", activated["status"].asText())
+    }
+
+    @Test
+    fun `preview and start use the last performed set or the corresponding template default`() {
+        val program = draft()
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into exercise_categories(id,name) values (919110,'Template tests') on conflict do nothing")
+        jdbc.update("insert into exercises(id,category_id,name,measurement_type) values (?,919110,'Press','reps_weight')", exercise)
+        val path = "/api/v1/programs/$program/workout-templates"
+        val body = """{"title":"Upper","exercises":[{"exercise_id":"$exercise","sets":[
+            {"reps":8,"weight_kg":40},{"reps":6,"weight_kg":35}]}]}"""
+        val template = json.readTree(request(post(path), body).andExpect(status().isCreated)
+            .andReturn().response.contentAsString)["id"].asText()
+        request(put("/api/v1/programs/$program/schedule"), """{"weekdays":[1],"template_ids":["$template"]}""")
+            .andExpect(status().isOk)
+        request(post("/api/v1/programs/$program/activate")).andExpect(status().isOk)
+        val first = start(template)
+        val row = json.readTree(request(get("/api/v1/workouts/$first")).andReturn().response.contentAsString)["plan"][0]
+        val exerciseEntry = row["id"].asText()
+        val firstSet = row["sets"][0]["id"].asText()
+        val skipped = row["sets"][1]["id"].asText()
+        request(post("/api/v1/workouts/$first/planned-exercises/$exerciseEntry/sets"),
+            """{"set":{"planned_set_id":"$firstSet","outcome":"performed","reps":10,"weight_kg":45}}""").andExpect(status().isCreated)
+        request(post("/api/v1/workouts/$first/finish"), """{"confirm_skips":true,"skip_planned_set_ids":["$skipped"]}""")
+            .andExpect(status().isOk)
+        request(get(path)).andExpect(status().isOk)
+            .andExpect(jsonPath("$.templates[0].exercises[0].sets[0].weight_kg").value(45))
+            .andExpect(jsonPath("$.templates[0].exercises[0].sets[0].reps").value(10))
+            .andExpect(jsonPath("$.templates[0].exercises[0].sets[1].weight_kg").value(35))
+        request(get("$path/$template")).andExpect(jsonPath("$.exercises[0].sets[0].weight_kg").value(40))
+        val second = start(template)
+        request(get("/api/v1/workouts/$second"))
+            .andExpect(jsonPath("$.plan[0].sets[0].reps").value(10))
+            .andExpect(jsonPath("$.plan[0].sets[0].target_weight_kg").value(45))
+            .andExpect(jsonPath("$.plan[0].sets[1].target_weight_kg").value(35))
     }
 
     companion object {

@@ -26,6 +26,8 @@ class Workout private constructor(
     scheduledDate: LocalDate?,
     startedAt: Instant?,
 ) : AggregateRoot<UUID>(id) {
+    var templateId: UUID? = null
+        private set
     var title: String = title
         private set
     var scheduledDate: LocalDate? = scheduledDate
@@ -450,7 +452,7 @@ class Workout private constructor(
         const val MAX_TITLE_LENGTH = 15
         private const val LEGACY_TITLE_LIMIT = 200
 
-        private fun validateTitle(title: String, limit: Int = MAX_TITLE_LENGTH): DomainResult.Failure? {
+        internal fun validateTitle(title: String, limit: Int = MAX_TITLE_LENGTH): DomainResult.Failure? {
             val message = when {
                 title.isEmpty() -> "Workout title must not be blank"
                 title.codePointCount(0, title.length) > limit -> "Workout title is too long (maximum $limit characters)"
@@ -473,10 +475,12 @@ class Workout private constructor(
             plannedExercises: List<PlannedExercise>,
             exerciseExecutions: List<ExerciseExecution>,
             supersets: Map<UUID, List<UUID>> = emptyMap(),
+            templateId: UUID? = null,
         ): DomainResult<Workout> {
             val created = create(id, programId, userId, title, scheduledDate, startedAt, titleLimit = LEGACY_TITLE_LIMIT)
             if (created is DomainResult.Failure) return created
             val workout = (created as Success).value
+            workout.templateId = templateId
             val finish = finishedAt?.let(::normalize)
             if (finishedAt != null && (finish == null || workout.startedAt == null || finish < workout.startedAt)) {
                 return fail("time.before_start", "Invalid stored finish time")
@@ -535,6 +539,12 @@ class Workout private constructor(
             workout.actual = exerciseExecutions.sortedWith(compareBy(nullsLast()) { it.position }).toPersistentList()
             return Success(workout)
         }
+
+        fun startFromTemplate(userId: String, programId: UUID, templateId: UUID, title: String, plan: WorkoutPlan, at: Instant): Workout =
+            Workout(UUID.randomUUID(), userId, programId, title, null, at.truncatedTo(ChronoUnit.MILLIS)).also {
+                it.templateId = templateId
+                it.plan = plan
+            }
 
         fun schedule(
             programId: UUID,

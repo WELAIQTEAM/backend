@@ -12,6 +12,7 @@ class PlannedExercise(
     val notes: String?,
     sets: List<PlannedSet>,
     val restSeconds: Int = 0,
+    val templateExerciseId: UUID? = null,
 ) : Entity<UUID>(id) {
     val sets: ImmutableList<PlannedSet> = sets.toImmutableList()
 }

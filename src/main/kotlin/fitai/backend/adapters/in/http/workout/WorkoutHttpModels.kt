@@ -41,6 +41,7 @@ data class PlannedSetResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetWeightKg: BigDecimal?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDurationSec: Int?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDistanceM: BigDecimal?,
+    val reps: Int? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -82,6 +83,7 @@ data class ExerciseExecutionResponse(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutResponse(
+    val templateId: UUID?,
     val programId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String,
@@ -114,7 +116,7 @@ internal fun WorkoutDetail.toListHttp(): WorkoutSummaryResponse = WorkoutSummary
 )
 
 internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
-    summary.programId, summary.id,
+    summary.templateId, summary.programId, summary.id,
     summary.title,
     summary.scheduledDate,
     summary.startedAt?.toEpochMilli(),
@@ -126,8 +128,9 @@ internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
             exercise.id, exercise.exerciseId, exercise.position, exercise.notes,
             exercise.sets.map { set ->
                 PlannedSetResponse(
-                    set.id, set.position, set.kind, set.minReps, set.maxReps,
-                    set.targetWeightKg, set.targetDurationSec, set.targetDistanceM,
+                    set.id, set.position, set.kind, set.minReps.takeIf { summary.templateId == null },
+                    set.maxReps.takeIf { summary.templateId == null },
+                    set.targetWeightKg, set.targetDurationSec, set.targetDistanceM, set.minReps.takeIf { summary.templateId != null },
                 )
             },
             exercise.supersetId, exercise.restSeconds,

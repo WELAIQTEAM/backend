@@ -10,6 +10,7 @@ import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
 @Repository
@@ -34,9 +35,13 @@ class PostgresWorkoutReadRepository(
         offset: Int,
         programId: UUID?,
         scheduledDateOrder: ScheduledDateOrder,
+        scheduledFrom: LocalDate?,
+        scheduledTo: LocalDate?,
     ): List<WorkoutDetail> {
         val where = mutableListOf("w.userId = :userId")
         if (programId != null) where += "w.programId = :programId"
+        if (scheduledFrom != null) where += "w.scheduledDate >= :scheduledFrom"
+        if (scheduledTo != null) where += "w.scheduledDate <= :scheduledTo"
         if (status != null) {
             val predicates = status.distinct().map { value ->
                 when (value) {
@@ -57,6 +62,8 @@ class PostgresWorkoutReadRepository(
             WorkoutJpaEntity::class.java,
         ).setParameter("userId", userId)
         if (programId != null) query.setParameter("programId", programId)
+        if (scheduledFrom != null) query.setParameter("scheduledFrom", scheduledFrom)
+        if (scheduledTo != null) query.setParameter("scheduledTo", scheduledTo)
         return query.setFirstResult(offset).setMaxResults(limit).resultList.map { it.toDetail() }
     }
 

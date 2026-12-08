@@ -33,6 +33,8 @@ class WorkoutJpaEntity(
     @field:Column(name = "finished_at") var finishedAt: Instant?,
     @field:Column(name = "notes", columnDefinition = "text") var notes: String?,
 ) {
+    @field:Column(name = "template_id") var templateId: UUID? = null
+
     protected constructor() : this(UUID(0, 0), UUID(0, 0), null, "", "", null, null, null, null)
 
     @field:OneToMany(mappedBy = "workout", cascade = [CascadeType.ALL], orphanRemoval = true)
@@ -45,6 +47,7 @@ class WorkoutJpaEntity(
     var executions: MutableList<ExerciseExecutionJpaEntity> = mutableListOf()
 
     fun updateFrom(domain: Workout, em: EntityManager) {
+        templateId = domain.templateId
         title = domain.title
         scheduledDate = domain.scheduledDate
         startedAt = domain.startedAt
@@ -111,6 +114,7 @@ class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = f
     @field:JoinColumn(name = "workout_id", nullable = false)
     lateinit var workout: WorkoutJpaEntity
 
+    @field:Column(name = "template_exercise_id") var templateExerciseId: UUID? = null
     @field:Column(name = "superset_id") var supersetId: UUID? = null
     @field:Column(name = "exercise_id", nullable = false) lateinit var exerciseId: UUID
     @field:Column(name = "position", nullable = false) var position: Int = 0
@@ -121,6 +125,7 @@ class PlannedExerciseJpaEntity(@field:Id @field:Column(name = "id", nullable = f
     var sets: MutableList<PlannedSetJpaEntity> = mutableListOf()
 
     fun updateFrom(source: PlannedExercise, em: EntityManager) {
+        templateExerciseId = source.templateExerciseId
         exerciseId = source.exerciseId
         position = source.position
         notes = source.notes

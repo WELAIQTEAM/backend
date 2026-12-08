@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Repository
-class PostgresProgramRepository(private val jdbc: JdbcTemplate) : ProgramRepository {
+class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapper: tools.jackson.databind.ObjectMapper) : ProgramRepository {
     override fun lockOwner(userId: String) =
         jdbc.queryForList("select id from users where id = ? for update", String::class.java, userId).isNotEmpty()
 
@@ -27,7 +27,7 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate) : ProgramReposit
                     rs.getObject("start_date", LocalDate::class.java), rs.getInt("duration_weeks"),
                     listOf(ProgramPhase(rs.getString("phase_title"), rs.getInt("phase_weeks"))),
                     rs.getTimestamp("activated_at")?.toInstant(), rs.getTimestamp("closed_at")?.toInstant(),
-                    rs.getString("closure_reason"))
+                    rs.getString("closure_reason"), mapper.readValue(rs.getString("schedule"), ProgramSchedule::class.java))
             }, *parameters)
         return rows.groupBy { it.id }.values.map { group -> group.first().copy(phases = group.flatMap { it.phases }) }
     }
@@ -42,6 +42,10 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate) : ProgramReposit
             jdbc.update("insert into training_program_phases(program_id,position,title,duration_weeks) values (?,?,?,?)",
                 program.id, index, phase.title, phase.durationWeeks)
         }
+    }
+
+    override fun setSchedule(programId: UUID, schedule: ProgramSchedule) {
+        jdbc.update("update training_programs set schedule=?::jsonb where id=?", mapper.writeValueAsString(schedule), programId)
     }
 
     override fun saveLifecycle(program: TrainingProgram) {

@@ -17,7 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 class WorkoutHttpAdvice {
     @ExceptionHandler(WorkoutHttpException::class)
     fun domainFailure(exception: WorkoutHttpException, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
-        return workoutErrorResponse(request, status(exception.error), exception.error)
+        return workoutErrorResponse(request, workoutStatus(exception.error), exception.error)
     }
 
     @ExceptionHandler(
@@ -32,17 +32,18 @@ class WorkoutHttpAdvice {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(ErrorResponse("workout.request.invalid", "Invalid workout request"))
     }
 
-    private fun status(error: DomainError): HttpStatus = when {
-        error.code.endsWith(".not_found") || error.code in setOf("workout.superset.missing", "workout.superset.exercise_missing") -> HttpStatus.NOT_FOUND
-        error.code.endsWith(".invalid") || error.code in setOf(
-            "workout.superset.too_small", "workout.superset.set_count", "workout.superset.duplicate", "workout.superset.not_adjacent",
-            "workout.completion.empty", "workout.user_id.required", "workout.correction.no_performed_set", "workout.exercise_order.superset",
-            "workout.correction.incomplete_plan", "workout.set.wrong_plan", "workout.set.replacement_plan",
-            "workout.time.before_start", "workout.target.negative_or_inverted", "workout.target.measurement_type",
-            "workout.actual.negative", "workout.actual.measurement_type", "workout.actual.not_performed",
-        ) -> HttpStatus.UNPROCESSABLE_CONTENT
-        else -> HttpStatus.CONFLICT
-    }
+}
+
+internal fun workoutStatus(error: DomainError): HttpStatus = when {
+    error.code.endsWith(".not_found") || error.code in setOf("workout.superset.missing", "workout.superset.exercise_missing") -> HttpStatus.NOT_FOUND
+    error.code.endsWith(".invalid") || error.code in setOf(
+        "workout.superset.too_small", "workout.superset.set_count", "workout.superset.duplicate", "workout.superset.not_adjacent",
+        "workout.completion.empty", "workout.user_id.required", "workout.correction.no_performed_set", "workout.exercise_order.superset",
+        "workout.correction.incomplete_plan", "workout.set.wrong_plan", "workout.set.replacement_plan",
+        "workout.time.before_start", "workout.target.negative_or_inverted", "workout.target.measurement_type",
+        "workout.actual.negative", "workout.actual.measurement_type", "workout.actual.not_performed",
+    ) -> HttpStatus.UNPROCESSABLE_CONTENT
+    else -> HttpStatus.CONFLICT
 }
 
 internal fun workoutErrorResponse(request: HttpServletRequest, status: HttpStatus, error: DomainError): ResponseEntity<ErrorResponse> {

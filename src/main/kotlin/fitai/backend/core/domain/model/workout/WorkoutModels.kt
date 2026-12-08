@@ -26,6 +26,7 @@ data class PlannedExerciseDraft(
     val notes: String? = null,
     val sets: List<PlannedSetDraft> = emptyList(),
     val restSeconds: Int = 0,
+    val templateExerciseId: UUID? = null,
 )
 
 data class SetValues(

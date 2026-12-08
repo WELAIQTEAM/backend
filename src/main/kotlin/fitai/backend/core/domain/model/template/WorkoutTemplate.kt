@@ -1,0 +1,64 @@
+package fitai.backend.core.domain.model.template
+
+import fitai.backend.core.domain.model.workout.*
+import fitai.backend.core.domain.model.exercise.MeasurementType
+import fitai.backend.shared.domain.*
+import java.math.BigDecimal
+import java.util.UUID
+
+data class TemplateSet(val reps: Int? = null, val weightKg: BigDecimal? = null,
+    val durationSec: Int? = null, val distanceM: BigDecimal? = null, val setKind: String = "working")
+
+data class TemplateExercise(val exerciseId: UUID, val templateExerciseId: UUID = UUID.randomUUID(),
+    val notes: String? = null, val restSeconds: Int = 0, val sets: List<TemplateSet> = emptyList(),
+    val supersetId: UUID? = null)
+
+data class PreviousSetKey(val templateExerciseId: UUID, val exerciseId: UUID, val position: Int)
+
+data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String, val exercises: List<TemplateExercise>) {
+    fun withPreviousSets(performed: Map<PreviousSetKey, TemplateSet>): WorkoutTemplate =
+        copy(exercises = exercises.map { exercise ->
+            val sets = exercise.sets.mapIndexed { index, target ->
+                val key = PreviousSetKey(exercise.templateExerciseId, exercise.exerciseId, index)
+                performed[key]?.copy(setKind = target.setKind) ?: target
+            }
+            exercise.copy(sets = sets)
+        })
+
+    fun plan(measurementType: (UUID) -> MeasurementType?): DomainResult<WorkoutPlan> {
+        Workout.validateTitle(title)?.let { return it }
+        if (exercises.distinctBy { it.templateExerciseId }.size != exercises.size)
+            return DomainResult.failure("template.plan.invalid", "Exercise entries must have unique IDs")
+        val drafts = mutableListOf<PlannedExerciseDraft>()
+        for (exercise in exercises) {
+            val type = measurementType(exercise.exerciseId)
+                ?: return DomainResult.failure("exercise.not_found", "Exercise was not found")
+            val sets = exercise.sets.map { target ->
+                if (!fitsColumn(target.weightKg, 6) || !fitsColumn(target.distanceM, 8))
+                    return DomainResult.failure("template.plan.invalid", "Weight or distance exceeds the supported precision")
+                val kind = SetKind.entries.find { it.name.lowercase() == target.setKind }
+                    ?: return DomainResult.failure("template.plan.invalid", "Unknown set kind")
+                PlannedSetDraft(kind, target.reps, target.reps, target.weightKg, target.durationSec, target.distanceM)
+            }
+            drafts += PlannedExerciseDraft(exercise.exerciseId, type, exercise.notes, sets, exercise.restSeconds, exercise.templateExerciseId)
+        }
+        return WorkoutPlan.fromDrafts(drafts).flatMap { initial ->
+            var plan = initial
+            val groups = exercises.zip(plan.exercises).groupBy { it.first.supersetId }
+            for ((group, members) in groups) {
+                if (group == null) continue
+                when (val result = plan.changeSuperset(UUID.randomUUID(), members.map { it.second.id }, true)) {
+                    is DomainResult.Failure -> return result
+                    is DomainResult.Success -> plan = result.value
+                }
+            }
+            DomainResult.success(plan)
+        }
+    }
+
+    private fun fitsColumn(value: BigDecimal?, integerDigits: Int): Boolean {
+        if (value == null) return true
+        val number = value.stripTrailingZeros()
+        return number.scale() <= 2 && number.precision().toLong() - number.scale() <= integerDigits
+    }
+}

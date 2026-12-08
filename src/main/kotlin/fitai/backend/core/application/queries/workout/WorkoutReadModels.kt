@@ -16,6 +16,7 @@ data class WorkoutSummary(
     val notes: String?,
     val programId: UUID,
     val skippedAt: Instant? = null,
+    val templateId: UUID? = null,
 ) {
     val status: String
         get() = when {

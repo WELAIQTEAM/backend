@@ -20,7 +20,7 @@ import fitai.backend.shared.domain.getOrThrow
 import java.util.Locale
 
 internal fun WorkoutJpaEntity.toSummary() = WorkoutSummary(
-    id, title, scheduledDate, startedAt, finishedAt, notes, programId, skippedAt,
+    id, title, scheduledDate, startedAt, finishedAt, notes, programId, skippedAt, templateId,
 )
 
 internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
@@ -38,7 +38,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
                     ).getOrThrow(),
                 )
             },
-            plan.restSeconds,
+            plan.restSeconds, plan.templateExerciseId,
         )
     },
     executions.sortedWith(compareBy(nullsLast()) { it.position }).map { execution ->
@@ -64,6 +64,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
         )
     },
     supersets.associate { group -> group.id to plannedExercises.filter { it.supersetId == group.id }.map { it.id } },
+    templateId,
 ).getOrThrow()
 
 internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(

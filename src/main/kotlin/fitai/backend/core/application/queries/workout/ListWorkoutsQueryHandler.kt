@@ -4,6 +4,7 @@ import fitai.backend.core.ports.catalog.CatalogReadRepository
 import fitai.backend.core.ports.workout.ScheduledDateOrder
 import fitai.backend.core.ports.workout.WorkoutReadRepository
 import fitai.backend.shared.domain.DomainResult
+import java.time.LocalDate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -14,6 +15,8 @@ data class ListWorkoutsQuery(
     val offset: Int = 0,
     val programId: java.util.UUID? = null,
     val sort: String = "scheduledAt:asc",
+    val scheduledFrom: LocalDate? = null,
+    val scheduledTo: LocalDate? = null,
 )
 
 @Service
@@ -44,6 +47,8 @@ class ListWorkoutsQueryHandler(
             query.offset,
             query.programId,
             scheduledDateOrder,
+            scheduledFrom = query.scheduledFrom,
+            scheduledTo = query.scheduledTo,
         )
         val idsByWorkout = workouts.map { workout ->
             (workout.plan.map { it.exerciseId } + workout.executions.mapNotNull { it.actualExerciseId }).distinct()

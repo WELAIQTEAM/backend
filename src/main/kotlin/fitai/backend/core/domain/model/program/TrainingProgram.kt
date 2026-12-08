@@ -21,6 +21,7 @@ data class TrainingProgram(
     val activatedAt: Instant? = null,
     val closedAt: Instant? = null,
     val closureReason: String? = null,
+    val schedule: ProgramSchedule = ProgramSchedule(),
 ) {
     fun status(today: LocalDate): String = when {
         closedAt != null -> "closed"
@@ -37,17 +38,11 @@ data class TrainingProgram(
         if (status(today) == "active") DomainResult.success(Unit)
         else programConflict("Activate the program and wait for its start date before starting a workout")
 
-    fun activate(at: Instant, counts: WorkoutCounts): DomainResult<TrainingProgram> = when {
+    fun activate(at: Instant): DomainResult<TrainingProgram> = when {
         closedAt != null -> programConflict("Program is closed")
         activatedAt != null -> DomainResult.success(this)
-        counts.total == 0 -> programConflict("Add a workout before activating the program")
+        schedule.weekdays.isEmpty() || schedule.templateIds.isEmpty() -> programConflict("Configure the workout schedule before activation")
         else -> DomainResult.success(copy(activatedAt = at))
-    }
-
-    fun closeIfComplete(at: Instant, counts: WorkoutCounts): TrainingProgram {
-        if (activatedAt == null || closedAt != null || counts.total == 0) return this
-        if (counts.finished + counts.skipped != counts.total) return this
-        return copy(closedAt = at, closureReason = "all_workouts_terminal")
     }
 
     fun close(at: Instant, reason: String, running: UUID?): DomainResult<TrainingProgram> = when {

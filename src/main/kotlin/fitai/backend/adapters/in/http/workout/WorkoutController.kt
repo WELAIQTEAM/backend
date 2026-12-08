@@ -29,12 +29,16 @@ class WorkoutController(
         offset: Int,
         programId: UUID?,
         sort: String,
+        scheduledFrom: String?,
+        scheduledTo: String?,
     ): ResponseEntity<*> {
         val query = ListWorkoutsQuery(
             userId = userId(jwt),
             status = status,
             programId = programId,
             sort = sort,
+            scheduledFrom = scheduledFrom?.let(::parseWorkoutDate),
+            scheduledTo = scheduledTo?.let(::parseWorkoutDate),
             limit = limit,
             offset = offset,
         )
@@ -46,27 +50,12 @@ class WorkoutController(
             )
     }
 
-    override fun create(jwt: Jwt, body: CreateWorkoutRequest): ResponseEntity<WorkoutResponse> {
-        val userId = userId(jwt)
-
-        val command = CreateWorkoutCommand(
-            userId = userId,
-            programId = body.programId,
-            title = body.title,
-            scheduledDate = body.scheduledDate?.let(::parseWorkoutDate),
-            startNow = body.startNow,
-            exercises = body.exercises.map { it.toCommand() },
+    override fun create(jwt: Jwt, body: CreateWorkoutRequest): ResponseEntity<*> {
+        val query = CreateWorkoutCommand(userId = userId(jwt), templateId = body.templateId)
+        return createWorkoutCommandHandler.create(query).fold(
+            onSuccess = { ResponseEntity.status(HttpStatus.CREATED).body(workoutResponse(query.userId, it)) },
+            onFailure = { workoutErrorResponse(request, workoutStatus(it), it) },
         )
-
-        return createWorkoutCommandHandler.create(command)
-            .fold(
-                onSuccess = {
-                    ResponseEntity.status(HttpStatus.CREATED).body(workoutResponse(userId, it))
-                },
-                onFailure = {
-                    throw WorkoutHttpException(it)
-                }
-            )
     }
 
     override fun get(jwt: Jwt, workoutId: UUID): ResponseEntity<*> {
@@ -203,16 +192,6 @@ class WorkoutController(
             RemoveWorkoutSupersetCommand(user, workoutId, supersetId)
         ).fold(
             onSuccess = { ResponseEntity.ok(workoutResponse(user, workoutId)) },
-            onFailure = { throw WorkoutHttpException(it) },
-        )
-    }
-
-    override fun start(jwt: Jwt, workoutId: UUID): ResponseEntity<WorkoutResponse> {
-        val userId = userId(jwt)
-        val command = WorkoutByIdCommand(userId, workoutId)
-
-        return commands.start(command).fold(
-            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
             onFailure = { throw WorkoutHttpException(it) },
         )
     }

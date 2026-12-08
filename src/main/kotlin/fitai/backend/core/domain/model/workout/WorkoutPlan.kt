@@ -27,7 +27,7 @@ class WorkoutPlan internal constructor(
                     }
                     sets += PlannedSet(UUID.randomUUID(), id, setPosition, target.kind, targets)
                 }
-                exercises += PlannedExercise(id, draft.exerciseId, position, draft.notes, sets, draft.restSeconds)
+                exercises += PlannedExercise(id, draft.exerciseId, position, draft.notes, sets, draft.restSeconds, draft.templateExerciseId)
             }
             return DomainResult.Success(WorkoutPlan(exercises))
         }
@@ -42,7 +42,7 @@ class WorkoutPlan internal constructor(
 
     internal fun replaceExercise(id: UUID, exerciseId: UUID): WorkoutPlan {
         val updated = exercises.map { source ->
-            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets, source.restSeconds)
+            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets, source.restSeconds, source.templateExerciseId)
             else source
         }
         val byId = updated.associateBy { it.id }
@@ -57,7 +57,7 @@ class WorkoutPlan internal constructor(
 
     internal fun changeRest(id: UUID, restSeconds: Int): WorkoutPlan {
         val updated = exercises.map { source ->
-            if (source.id == id) PlannedExercise(source.id, source.exerciseId, source.position, source.notes, source.sets, restSeconds) else source
+            if (source.id == id) PlannedExercise(source.id, source.exerciseId, source.position, source.notes, source.sets, restSeconds, source.templateExerciseId) else source
         }
         val byId = updated.associateBy { it.id }
         val groups = supersets.map { group ->
@@ -71,7 +71,7 @@ class WorkoutPlan internal constructor(
             return DomainResult.failure("workout.planned_exercise.not_found", "Planned exercise was not found")
         }
         val remaining = exercises.filterNot { it.id == id }.mapIndexed { position, source ->
-            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds)
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds, source.templateExerciseId)
         }
         val byId = remaining.associateBy { it.id }
         val groups = mutableListOf<PlannedSuperset>()
@@ -94,7 +94,7 @@ class WorkoutPlan internal constructor(
         val byId = exercises.associateBy { it.id }
         val reordered = ids.mapIndexed { position, id ->
             val source = byId.getValue(id)
-            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds)
+            PlannedExercise(source.id, source.exerciseId, position, source.notes, source.sets, source.restSeconds, source.templateExerciseId)
         }
         val positions = ids.withIndex().associate { it.value to it.index }
         for (group in supersets) {
