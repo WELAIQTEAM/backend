@@ -43,7 +43,7 @@ interface WorkoutApi {
 
     @Operation(summary = "Start a workout from a template", description = "Optional replacements and exercise_order apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
     @ApiResponses(value = [
-        ApiResponse(responseCode = "404", description = "Template or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Template, exercise or previously discarded workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
         ApiResponse(responseCode = "409", description = "Key reused with different input, program state, missing profile or another workout in progress", content = [Content(
             schema = Schema(implementation = ErrorResponse::class),
@@ -73,9 +73,14 @@ interface WorkoutApi {
         @RequestBody body: UpdateWorkoutRequest,
     ): ResponseEntity<WorkoutResponse>
 
-    @Operation(summary = "Delete a workout")
+    @Operation(summary = "Discard a workout in any status", description = "Removes the session, its results and progress. The template remains available.")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "204", description = "Workout discarded"),
+        ApiResponse(responseCode = "404", description = "Workout missing or inaccessible", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "409", description = "Profile required", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+    ])
     @DeleteMapping("/{workoutId}")
-    fun delete(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<Void>
+    fun delete(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<*>
 
     @Operation(summary = "Replace the workout plan")
     @PutMapping("/{workoutId}/plan")

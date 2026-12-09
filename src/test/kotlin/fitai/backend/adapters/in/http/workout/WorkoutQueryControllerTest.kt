@@ -21,6 +21,7 @@ class WorkoutQueryControllerTest {
         val controller = WorkoutController(
             request = MockHttpServletRequest(),
             commands = mock(),
+            deleteWorkoutHandler = mock(),
             listWorkouts = mock(),
             getWorkout = GetWorkoutQueryHandler(repository, mock(CatalogReadRepository::class.java)),
             getCompletionPreview = GetCompletionPreviewQueryHandler(repository),

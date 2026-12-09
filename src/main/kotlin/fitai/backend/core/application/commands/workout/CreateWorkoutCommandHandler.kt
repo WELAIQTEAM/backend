@@ -42,8 +42,10 @@ class CreateWorkoutCommandHandler(
         val key = command.idempotencyKey
         if (key != null) {
             workoutRepository.findStart(command.userId, key)?.let { previous ->
-                return if (previous.signature == command.requestSignature()) DomainResult.success(previous.workoutId)
-                else DomainResult.failure("workout.start.key.conflict", "Idempotency key already used for a different start")
+                if (previous.signature != command.requestSignature())
+                    return DomainResult.failure("workout.start.key.conflict", "Idempotency key already used for a different start")
+                val id = previous.workoutId ?: return DomainResult.failure("workout.not_found", "Workout was not found")
+                return DomainResult.success(id)
             }
         }
         val template = templateRepository.find(command.userId, command.templateId)

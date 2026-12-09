@@ -18,9 +18,13 @@ class PostgresWorkoutRepository(
     private val workoutJpaRepository: WorkoutJpaRepository,
 ) : WorkoutRepository {
     override fun findStart(userId: String, key: UUID): RecordedWorkoutStart? =
-        jdbc.query("select id, start_signature from workouts where user_id = ? and start_key = ?", { row, _ ->
+        jdbc.query("""
+            select id, start_signature from workouts where user_id = ? and start_key = ?
+            union all
+            select null::uuid, start_signature from discarded_workout_starts where user_id = ? and start_key = ?
+        """, { row, _ ->
             RecordedWorkoutStart(row.getObject("id", UUID::class.java), row.getString("start_signature"))
-        }, userId, key).singleOrNull()
+        }, userId, key, userId, key).singleOrNull()
 
     override fun recordStart(workoutId: UUID, key: UUID, signature: String) {
         check(jdbc.update("update workouts set start_key = ?, start_signature = ? where id = ?", key, signature, workoutId) == 1)
@@ -47,11 +51,14 @@ class PostgresWorkoutRepository(
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun delete(workout: Workout) {
-        require(workout.canDelete()) { "Workout cannot be deleted" }
         val row = em.find(WorkoutJpaEntity::class.java, workout.id, LockModeType.PESSIMISTIC_WRITE)
             ?: return
 
         require(row.userId == workout.userId) { "Workout belongs to another user" }
+        jdbc.update("""
+            insert into discarded_workout_starts(user_id, start_key, start_signature)
+            select user_id, start_key, start_signature from workouts where id = ? and start_key is not null
+        """, workout.id)
         row.executions.clear()
         em.flush()
         row.plannedExercises.clear()

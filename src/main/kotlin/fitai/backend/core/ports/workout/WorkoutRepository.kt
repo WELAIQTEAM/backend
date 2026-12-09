@@ -3,7 +3,7 @@ package fitai.backend.core.ports.workout
 import fitai.backend.core.domain.model.workout.Workout
 import java.util.UUID
 
-data class RecordedWorkoutStart(val workoutId: UUID, val signature: String)
+data class RecordedWorkoutStart(val workoutId: UUID?, val signature: String)
 
 /** The caller owns the transaction around load, domain operation, and save. */
 interface WorkoutRepository {

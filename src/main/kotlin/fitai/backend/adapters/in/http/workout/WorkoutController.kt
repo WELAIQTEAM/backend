@@ -14,6 +14,7 @@ import java.util.*
 @RestController
 class WorkoutController(
     private val request: HttpServletRequest,
+    private val deleteWorkoutHandler: DeleteWorkoutHandler,
     private val commands: WorkoutCommandHandler,
     private val listWorkouts: ListWorkoutsQueryHandler,
     private val getWorkout: GetWorkoutQueryHandler,
@@ -89,12 +90,11 @@ class WorkoutController(
         )
     }
 
-    override fun delete(jwt: Jwt, workoutId: UUID): ResponseEntity<Void> {
-        val command = WorkoutByIdCommand(userId(jwt), workoutId)
-
-        return commands.delete(command).fold(
-            onSuccess = { ResponseEntity.noContent().build() },
-            onFailure = { throw WorkoutHttpException(it) },
+    override fun delete(jwt: Jwt, workoutId: UUID): ResponseEntity<*> {
+        val query = DeleteWorkoutCommand(userId = userId(jwt), workoutId = workoutId)
+        return deleteWorkoutHandler.handle(query).fold(
+            onSuccess = { ResponseEntity.noContent().build<Void>() },
+            onFailure = { workoutErrorResponse(request, workoutStatus(it), it) },
         )
     }
 

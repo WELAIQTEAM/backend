@@ -83,6 +83,25 @@ class WorkoutJpaIntegrationTest {
             "select metric_value from progress_exercise_sets where set_id = ?", BigDecimal::class.java, setId)))
         assertEquals(0, BigDecimal("300").compareTo(jdbc.queryForObject(
             "select lifted_volume_kg from progress_exercise_workouts where workout_id = ?", BigDecimal::class.java, workout.id)))
+
+        mvc.perform(delete("/api/v1/workouts/${workout.id}").with(jwt().jwt { it.subject(user) })).andExpect(status().isNoContent)
+        rebuildProgress.handle(command)
+        assertEquals(0, jdbc.queryForObject("select count(*) from progress_exercise_sets where workout_id = ?", Int::class.java, workout.id))
+        assertEquals(0, jdbc.queryForObject("select count(*) from progress_exercise_workouts where workout_id = ?", Int::class.java, workout.id))
+    }
+
+    @Test
+    fun `discard deletes legacy scheduled and skipped workouts`() {
+        val user = "discard-${UUID.randomUUID()}"
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        val programId = program(user)
+        for (skipped in listOf(false, true)) {
+            val id = UUID.randomUUID()
+            jdbc.update("""insert into workouts(id, user_id, program_id, title, scheduled_date, skipped_at)
+                values (?, ?, ?, 'Workout', current_date, case when ? then now() end)""", id, user, programId, skipped)
+            mvc.perform(delete("/api/v1/workouts/$id").with(jwt().jwt { it.subject(user) })).andExpect(status().isNoContent)
+            mvc.perform(get("/api/v1/workouts/$id").with(jwt().jwt { it.subject(user) })).andExpect(status().isNotFound)
+        }
     }
 
     @Test

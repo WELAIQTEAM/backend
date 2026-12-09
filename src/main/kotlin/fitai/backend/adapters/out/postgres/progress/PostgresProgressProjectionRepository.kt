@@ -11,9 +11,14 @@ import java.sql.Timestamp
 @Repository
 class PostgresProgressProjectionRepository(private val jdbc: JdbcTemplate) : ProgressProjectionRepository {
     @Transactional(propagation = Propagation.MANDATORY)
+    override fun delete(userId: String, workoutId: java.util.UUID) {
+        jdbc.update("delete from progress_exercise_sets where user_id = ? and workout_id = ?", userId, workoutId)
+        jdbc.update("delete from progress_exercise_workouts where user_id = ? and workout_id = ?", userId, workoutId)
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     override fun replace(progress: WorkoutProgress) {
-        jdbc.update("delete from progress_exercise_sets where user_id = ? and workout_id = ?", progress.userId, progress.workoutId)
-        jdbc.update("delete from progress_exercise_workouts where user_id = ? and workout_id = ?", progress.userId, progress.workoutId)
+        delete(progress.userId, progress.workoutId)
         if (progress.sets.isNotEmpty()) {
             jdbc.batchUpdate(
                 """insert into progress_exercise_sets

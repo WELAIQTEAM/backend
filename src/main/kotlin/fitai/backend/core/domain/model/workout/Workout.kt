@@ -59,10 +59,6 @@ class Workout private constructor(
             else -> WorkoutStatus.SCHEDULED
         }
 
-    fun canDelete(): Boolean {
-        return status == WorkoutStatus.SCHEDULED
-    }
-
     fun changeMetadata(title: String, scheduledDate: LocalDate, notes: String?): DomainResult<Unit> {
         if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
 

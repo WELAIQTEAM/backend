@@ -209,6 +209,27 @@ class ProgramLifecycleIntegrationTest {
             .andExpect(jsonPath("$.status").value("finished"))
     }
 
+    @Test
+    fun `discard active workout protects ownership and a delayed start cannot resurrect it`() {
+        val program = draft()
+        val template = schedule(program)
+        request(post("/api/v1/programs/$program/activate")).andExpect(status().isOk)
+        val key = UUID.randomUUID()
+        fun retryStart() = request(post("/api/v1/workouts").header("Idempotency-Key", key), """{"template_id":"$template"}""")
+        val response = retryStart().andExpect(status().isCreated).andReturn().response
+        val workout = json.readTree(response.contentAsString)["id"].asString()
+        val path = "/api/v1/workouts/$workout"
+        val other = "other-${UUID.randomUUID()}"
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", other)
+        mvc.perform(delete(path).with(jwt().jwt { it.subject(other) })).andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("workout.not_found"))
+        request(delete(path)).andExpect(status().isNoContent)
+        request(delete(path)).andExpect(status().isNotFound)
+        request(get(path)).andExpect(status().isNotFound)
+        retryStart().andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("workout.not_found"))
+        start(template)
+    }
+
     companion object {
         @JvmStatic
         @DynamicPropertySource

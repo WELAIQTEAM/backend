@@ -69,15 +69,6 @@ class WorkoutCommandHandler(
             workout.start(clock.instant())
         }
 
-    fun delete(command: WorkoutByIdCommand): DomainResult<Unit> {
-        if (!programRepository.lockOwner(command.userId)) return failure("profile.required", "Create your profile before using workouts")
-        val workout = workouts.findForUpdate(command.userId, command.workoutId)
-            ?: return failure("not_found", "Workout was not found")
-        if (!workout.canDelete()) return failure("delete.forbidden", "Only a scheduled workout can be deleted")
-        workouts.delete(workout)
-        return DomainResult.Success(Unit)
-    }
-
     fun addExercise(command: AddWorkoutExerciseCommand): DomainResult<UUID> =
         change(command.userId, command.workoutId) { workout ->
             if (exercises.measurementType(command.exerciseId) == null) return@change failure("exercise.not_found", "Exercise was not found")
