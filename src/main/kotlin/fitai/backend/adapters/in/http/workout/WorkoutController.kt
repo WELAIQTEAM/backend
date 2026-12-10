@@ -58,6 +58,8 @@ class WorkoutController(
             templateId = body.templateId,
             replacements = body.replacements.map { StartExerciseReplacement(it.templateExerciseId, it.exerciseId) },
             exerciseOrder = body.exerciseOrder,
+            dissolveSupersetIds = body.dissolveSupersetIds,
+            detachTemplateExerciseIds = body.detachTemplateExerciseIds,
             idempotencyKey = key,
         )
         return createWorkoutCommandHandler.create(query).fold(

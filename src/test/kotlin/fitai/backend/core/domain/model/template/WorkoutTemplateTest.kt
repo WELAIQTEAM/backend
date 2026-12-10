@@ -1,10 +1,31 @@
 package fitai.backend.core.domain.model.template
 
+import fitai.backend.shared.domain.getOrThrow
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WorkoutTemplateTest {
+    @Test
+    fun `detaching any number of entries keeps groups with at least two remaining members`() {
+        val group = UUID.randomUUID()
+        val otherGroup = UUID.randomUUID()
+        val catalogId = UUID.randomUUID()
+        val otherPair = List(2) { TemplateExercise(catalogId, supersetId = otherGroup) }
+        for (size in 2..6) {
+            val members = List(size) { TemplateExercise(catalogId, supersetId = group) }
+            val template = WorkoutTemplate(UUID.randomUUID(), UUID.randomUUID(), "Session", members + otherPair)
+            for (count in 0..size) {
+                val detached = members.take(count).map { it.templateExerciseId }
+                val plan = template.customizeStart(emptyList(), null, emptyList(), detached).getOrThrow()
+                val remainingGroup = group.takeIf { size - count >= 2 }
+                val expected = members.map { it.copy(supersetId = if (it.templateExerciseId in detached) null else remainingGroup) }
+                assertEquals(expected + otherPair, plan.exercises, "size=$size detached=$count")
+                assertEquals(members + otherPair, template.exercises)
+            }
+        }
+    }
+
     @Test
     fun `set positions are scoped to the template entry and actual catalog exercise`() {
         val defaults = listOf(TemplateSet(reps = 8), TemplateSet(reps = 6), TemplateSet(reps = 5))

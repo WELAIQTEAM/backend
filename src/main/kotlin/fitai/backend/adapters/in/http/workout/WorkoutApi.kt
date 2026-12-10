@@ -41,7 +41,7 @@ interface WorkoutApi {
         @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
     ): ResponseEntity<*>
 
-    @Operation(summary = "Start a workout from a template", description = "Optional replacements and exercise_order apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
+    @Operation(summary = "Start a workout from a template", description = "Optional replacements, exercise_order, dissolve_superset_ids and detach_template_exercise_ids apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "404", description = "Template, exercise or previously discarded workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),

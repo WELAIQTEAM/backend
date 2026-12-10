@@ -30,6 +30,8 @@ data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String,
     fun customizeStart(
         replacements: List<StartExerciseReplacement>,
         exerciseOrder: List<UUID>?,
+        dissolveSupersetIds: List<UUID>,
+        detachTemplateExerciseIds: List<UUID>,
     ): DomainResult<WorkoutTemplate> {
         val entries = exercises.associateBy { it.templateExerciseId }
         val swaps = replacements.associate { it.templateExerciseId to it.exerciseId }
@@ -38,9 +40,24 @@ data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String,
         if (exerciseOrder != null && (exerciseOrder.size != entries.size || exerciseOrder.toSet() != entries.keys))
             return DomainResult.failure("workout.exercise_order.invalid", "Provide each template entry exactly once")
 
+        val dissolved = dissolveSupersetIds.toSet()
+        if (dissolved.size != dissolveSupersetIds.size || !exercises.mapNotNull { it.supersetId }.containsAll(dissolved))
+            return DomainResult.failure("workout.start.supersets.invalid", "Provide distinct superset IDs from the template")
+
+        val detached = detachTemplateExerciseIds.toSet()
+        if (detached.size != detachTemplateExerciseIds.size || detached.any { entries[it]?.supersetId == null })
+            return DomainResult.failure("workout.start.detach.invalid", "Provide distinct template entries belonging to supersets")
+        val remainingMembers = exercises.filterNot { it.templateExerciseId in detached }
+            .mapNotNull { it.supersetId }.groupingBy { it }.eachCount()
+
         val ordered = exerciseOrder?.map(entries::getValue) ?: exercises
         return DomainResult.success(copy(exercises = ordered.map { entry ->
-            swaps[entry.templateExerciseId]?.let { entry.copy(exerciseId = it) } ?: entry
+            entry.copy(
+                exerciseId = swaps[entry.templateExerciseId] ?: entry.exerciseId,
+                supersetId = entry.supersetId?.takeIf { group ->
+                    group !in dissolved && entry.templateExerciseId !in detached && remainingMembers.getValue(group) >= 2
+                },
+            )
         }))
     }
 

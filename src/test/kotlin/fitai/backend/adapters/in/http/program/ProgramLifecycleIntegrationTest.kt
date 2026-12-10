@@ -210,6 +210,49 @@ class ProgramLifecycleIntegrationTest {
     }
 
     @Test
+    fun `start dissolves only requested template supersets before applying exercise order`() {
+        val program = draft()
+        val template = schedule(program)
+        val exercise = UUID.randomUUID()
+        jdbc.update("insert into exercise_categories(id,name) values (919111,'Start edits') on conflict do nothing")
+        jdbc.update("insert into exercises(id,category_id,name,measurement_type) values (?,919111,'Row','reps')", exercise)
+        val dissolved = UUID.randomUUID()
+        val kept = UUID.randomUUID()
+        val entries = listOf(dissolved, dissolved, kept, kept).mapIndexed { index, group ->
+            mapOf("exercise_id" to exercise, "template_exercise_id" to UUID.randomUUID(),
+                "superset_id" to group, "rest_seconds" to index, "sets" to listOf(mapOf("reps" to 8)))
+        }
+        val templatePath = "/api/v1/programs/$program/workout-templates/$template"
+        request(put(templatePath), json.writeValueAsString(mapOf("title" to "Session", "exercises" to entries)))
+            .andExpect(status().isOk)
+        request(post("/api/v1/programs/$program/activate")).andExpect(status().isOk)
+        val key = UUID.randomUUID()
+        val order = listOf(0, 2, 3, 1).map { entries[it].getValue("template_exercise_id") }
+        fun submit(groups: List<UUID>) = request(post("/api/v1/workouts").header("Idempotency-Key", key),
+            json.writeValueAsString(mapOf("template_id" to template, "exercise_order" to order, "dissolve_superset_ids" to groups)))
+
+        submit(emptyList()).andExpect(status().isUnprocessableContent)
+        for (invalid in listOf(listOf(UUID.randomUUID()), listOf(dissolved, dissolved))) {
+            submit(invalid).andExpect(status().isUnprocessableContent)
+                .andExpect(jsonPath("$.code").value("workout.start.supersets.invalid"))
+        }
+        val response = submit(listOf(dissolved)).andExpect(status().isCreated)
+            .andExpect(jsonPath("$.plan.length()").value(4))
+            .andExpect(jsonPath("$.plan[0].superset_id").doesNotExist())
+            .andExpect(jsonPath("$.plan[3].superset_id").doesNotExist())
+            .andExpect(jsonPath("$.plan[3].rest_seconds").value(1))
+            .andExpect(jsonPath("$.plan[3].sets[0].reps").value(8))
+            .andExpect(jsonPath("$.plan[1].superset_id").isNotEmpty())
+            .andReturn().response
+        val workout = json.readTree(response.contentAsString)
+        org.junit.jupiter.api.Assertions.assertEquals(workout["plan"][1]["superset_id"], workout["plan"][2]["superset_id"])
+        submit(listOf(dissolved)).andExpect(status().isCreated).andExpect(jsonPath("$.id").value(workout["id"].asString()))
+        submit(listOf(dissolved, kept)).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("workout.start.key.conflict"))
+        request(get(templatePath)).andExpect(jsonPath("$.exercises[0].superset_id").value(dissolved.toString()))
+            .andExpect(jsonPath("$.exercises[1].superset_id").value(dissolved.toString()))
+    }
+
+    @Test
     fun `discard active workout protects ownership and a delayed start cannot resurrect it`() {
         val program = draft()
         val template = schedule(program)

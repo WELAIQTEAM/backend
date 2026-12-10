@@ -24,6 +24,12 @@ data class CreateWorkoutRequest(
     @field:Schema(description = "All template exercise entry IDs in desired order, each exactly once")
     @param:JsonSetter(contentNulls = Nulls.FAIL)
     val exerciseOrder: List<UUID>? = null,
+    @field:Schema(description = "Distinct superset IDs from the template preview to dissolve for this workout")
+    @param:JsonSetter(contentNulls = Nulls.FAIL)
+    val dissolveSupersetIds: List<UUID> = emptyList(),
+    @field:Schema(description = "Template exercise entry IDs to detach. A group with one remaining member dissolves.")
+    @param:JsonSetter(contentNulls = Nulls.FAIL)
+    val detachTemplateExerciseIds: List<UUID> = emptyList(),
 )
 
 data class StartExerciseReplacementRequest(val templateExerciseId: UUID, val exerciseId: UUID)

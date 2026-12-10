@@ -19,12 +19,19 @@ data class CreateWorkoutCommand(
     val replacements: List<StartExerciseReplacement> = emptyList(),
     val exerciseOrder: List<UUID>? = null,
     val idempotencyKey: UUID? = null,
+    val dissolveSupersetIds: List<UUID> = emptyList(),
+    val detachTemplateExerciseIds: List<UUID> = emptyList(),
 ) {
     // UUIDs have fixed string representations. Order matters only for the exercise order.
     fun requestSignature(): String {
         val swaps = replacements.sortedBy { it.templateExerciseId }
             .joinToString(",") { "${it.templateExerciseId}=${it.exerciseId}" }
-        return "$templateId|$swaps|${exerciseOrder?.joinToString(",") ?: "default"}"
+        val base = "$templateId|$swaps|${exerciseOrder?.joinToString(",") ?: "default"}"
+        return buildString {
+            append(base)
+            if (dissolveSupersetIds.isNotEmpty()) append("|dissolve=").append(dissolveSupersetIds.sorted().joinToString(","))
+            if (detachTemplateExerciseIds.isNotEmpty()) append("|detach=").append(detachTemplateExerciseIds.sorted().joinToString(","))
+        }
     }
 }
 
@@ -56,7 +63,12 @@ class CreateWorkoutCommandHandler(
         return program.checkStart(today).flatMap { program.checkDate(today) }.flatMap {
             workoutRepository.findInProgress(command.userId)?.let { return activeWorkoutFailure(it.id) }
             templateRepository.resolve(template)
-                .customizeStart(command.replacements, command.exerciseOrder)
+                .customizeStart(
+                    replacements = command.replacements,
+                    exerciseOrder = command.exerciseOrder,
+                    dissolveSupersetIds = command.dissolveSupersetIds,
+                    detachTemplateExerciseIds = command.detachTemplateExerciseIds,
+                )
                 .flatMap { it.plan(exerciseCatalog::measurementType) }
                 .map { plan ->
                     val workout = Workout.startFromTemplate(command.userId, program.id, template.id, template.title, plan, now)
