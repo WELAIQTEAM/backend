@@ -15,7 +15,7 @@ data class TrainingProgram(
     val id: UUID,
     val userId: String,
     val title: String,
-    val startDate: LocalDate,
+    val startDate: LocalDate?,
     val durationWeeks: Int,
     val phases: List<ProgramPhase>,
     val activatedAt: Instant? = null,
@@ -23,20 +23,19 @@ data class TrainingProgram(
     val closureReason: String? = null,
     val schedule: ProgramSchedule = ProgramSchedule(),
 ) {
-    fun status(today: LocalDate): String = when {
-        closedAt != null -> "closed"
-        activatedAt == null -> "draft"
-        today < startDate -> "scheduled"
-        else -> "active"
+    fun status(): ProgramStatus = when {
+        closedAt != null -> ProgramStatus.CLOSED
+        activatedAt == null -> ProgramStatus.DRAFT
+        else -> ProgramStatus.ACTIVE
     }
 
     fun checkDate(date: LocalDate): DomainResult<Unit> =
-        if (ChronoUnit.DAYS.between(startDate, date) in 0 until durationWeeks * 7L) DomainResult.success(Unit)
+        if (startDate == null || ChronoUnit.DAYS.between(startDate, date) in 0 until durationWeeks * 7L) DomainResult.success(Unit)
         else DomainResult.failure("program.date.invalid", "Workout date falls outside the program")
 
-    fun checkStart(today: LocalDate): DomainResult<Unit> =
-        if (status(today) == "active") DomainResult.success(Unit)
-        else programConflict("Activate the program and wait for its start date before starting a workout")
+    fun checkStart(): DomainResult<Unit> =
+        if (status() == ProgramStatus.ACTIVE) DomainResult.success(Unit)
+        else programConflict("Activate the program before starting a workout")
 
     fun activate(at: Instant): DomainResult<TrainingProgram> = when {
         closedAt != null -> programConflict("Program is closed")
@@ -54,13 +53,13 @@ data class TrainingProgram(
     }
 
     companion object {
-        fun draft(userId: String, title: String, start: LocalDate, weeks: Int, phases: List<ProgramPhase>): DomainResult<TrainingProgram> {
+        fun draft(userId: String, title: String, weeks: Int, phases: List<ProgramPhase>): DomainResult<TrainingProgram> {
             if (title.trim().length !in 1..200 || weeks < 1 || phases.isEmpty() ||
                 phases.any { it.title.trim().length !in 1..200 || it.durationWeeks < 1 } ||
                 phases.sumOf { it.durationWeeks.toLong() } != weeks.toLong()) {
                 return DomainResult.failure("program.plan.invalid", "Provide a title and phases covering every program week")
             }
-            return DomainResult.success(TrainingProgram(UUID.randomUUID(), userId, title.trim(), start, weeks,
+            return DomainResult.success(TrainingProgram(UUID.randomUUID(), userId, title.trim(), null, weeks,
                 phases.map { it.copy(title = it.title.trim()) }))
         }
     }

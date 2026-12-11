@@ -44,6 +44,10 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
         }
     }
 
+    override fun setStartDateIfAbsent(programId: UUID, date: LocalDate) {
+        jdbc.update("update training_programs set start_date=? where id=? and start_date is null", date, programId)
+    }
+
     override fun setSchedule(programId: UUID, schedule: ProgramSchedule) {
         jdbc.update("update training_programs set schedule=?::jsonb where id=?", mapper.writeValueAsString(schedule), programId)
     }

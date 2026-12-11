@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDate
 
-data class CreateProgramCommand(val userId: String, val title: String, val startDate: LocalDate, val durationWeeks: Int, val phases: List<ProgramPhase>)
+data class CreateProgramCommand(val userId: String, val title: String, val durationWeeks: Int, val phases: List<ProgramPhase>)
 
 @Service
 class CreateProgramHandler(
@@ -20,7 +20,7 @@ class CreateProgramHandler(
     @Transactional
     fun handle(query: CreateProgramCommand): DomainResult<ProgramView> {
         if (!programRepository.lockOwner(query.userId)) return DomainResult.failure("profile.required", "Create your profile first")
-        return TrainingProgram.draft(query.userId, query.title, query.startDate, query.durationWeeks, query.phases).map {
+        return TrainingProgram.draft(query.userId, query.title, query.durationWeeks, query.phases).map {
             programRepository.create(it)
             programRepository.view(it, LocalDate.now(clock))
         }

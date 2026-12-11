@@ -22,7 +22,6 @@ class ProgramController(
         val query = CreateProgramCommand(
             userId = requireNotNull(jwt.subject),
             title = body.title,
-            startDate = body.startDate,
             durationWeeks = body.durationWeeks,
             phases = body.phasePlan(),
         )
@@ -33,8 +32,8 @@ class ProgramController(
     }
 
     override fun list(jwt: Jwt, status: String?): ResponseEntity<*> {
-        val query = ListProgramsQuery(userId = requireNotNull(jwt.subject), status = status)
-        return listHandler.handle(query).fold(
+        val query = ListProgramsQuery.fromFilter(userId = requireNotNull(jwt.subject), status = status)
+        return query.map(listHandler::handle).fold(
             onSuccess = { ResponseEntity.status(200).body(it.map { program -> program.toHttp() }) },
             onFailure = ::errorResponse,
         )

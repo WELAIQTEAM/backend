@@ -54,6 +54,11 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `direct program deletion cascades only through the selected program`() {
+        jdbc.execute(requireNotNull(javaClass.getResource("/sql/program_delete_cascade.sql")).readText())
+    }
+
+    @Test
     fun `rebuild progress replaces both projections after a correction`() {
         val user = "progress-${UUID.randomUUID()}"
         val exercise = UUID.randomUUID()

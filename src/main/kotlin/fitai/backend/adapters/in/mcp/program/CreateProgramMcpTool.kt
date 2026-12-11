@@ -17,12 +17,11 @@ class CreateProgramMcpTool(
 ) {
     @McpTool(name = "create_program", description = "Create a draft program")
     fun create(
-        @McpToolParam(description = "Program calendar and ordered phases") body: CreateProgramRequest,
+        @McpToolParam(description = "Program title, duration and ordered phases") body: CreateProgramRequest,
     ): ProgramResponse {
         val query = CreateProgramCommand(
             userId = currentMcpUserId(),
             title = body.title,
-            startDate = body.startDate,
             durationWeeks = body.durationWeeks,
             phases = body.phasePlan(),
         )

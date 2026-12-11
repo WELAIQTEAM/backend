@@ -60,7 +60,7 @@ class CreateWorkoutCommandHandler(
         val program = requireNotNull(programRepository.find(command.userId, template.programId))
         val now = clock.instant()
         val today = now.atZone(ZoneOffset.UTC).toLocalDate()
-        return program.checkStart(today).flatMap { program.checkDate(today) }.flatMap {
+        return program.checkStart().flatMap { program.checkDate(today) }.flatMap {
             workoutRepository.findInProgress(command.userId)?.let { return activeWorkoutFailure(it.id) }
             templateRepository.resolve(template)
                 .customizeStart(

@@ -6,6 +6,7 @@ import fitai.backend.adapters.`in`.mcp.currentMcpUserId
 import fitai.backend.core.application.queries.program.ListProgramsQuery
 import fitai.backend.core.application.queries.program.ListProgramsQueryHandler
 import fitai.backend.shared.domain.fold
+import fitai.backend.shared.domain.map
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
@@ -18,8 +19,8 @@ class ListProgramsMcpTool(
     fun list(
         @McpToolParam(description = "Optional draft, scheduled, active or closed status", required = false) status: String?,
     ): List<ProgramResponse> {
-        val query = ListProgramsQuery(userId = currentMcpUserId(), status = status)
-        return listHandler.handle(query).fold(
+        val query = ListProgramsQuery.fromFilter(userId = currentMcpUserId(), status = status)
+        return query.map(listHandler::handle).fold(
             onSuccess = { it.map { program -> program.toHttp() } },
             onFailure = ::failure,
         )

@@ -56,8 +56,8 @@ class PostgresWorkoutRepository(
 
         require(row.userId == workout.userId) { "Workout belongs to another user" }
         jdbc.update("""
-            insert into discarded_workout_starts(user_id, start_key, start_signature)
-            select user_id, start_key, start_signature from workouts where id = ? and start_key is not null
+            insert into discarded_workout_starts(user_id, start_key, start_signature, program_id)
+            select user_id, start_key, start_signature, program_id from workouts where id = ? and start_key is not null
         """, workout.id)
         row.executions.clear()
         em.flush()

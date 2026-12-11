@@ -13,7 +13,8 @@ import fitai.backend.core.domain.model.program.*
 import fitai.backend.core.ports.program.ProgramRepository
 import fitai.backend.core.domain.model.workout.events.WorkoutStatusChanged
 import org.springframework.context.ApplicationEventPublisher
-import java.time.LocalDate
+import fitai.backend.shared.domain.map
+import java.time.ZoneOffset
 import java.time.Clock
 import java.util.*
 
@@ -62,7 +63,7 @@ class WorkoutCommandHandler(
     fun start(command: WorkoutByIdCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { workout ->
             val program = programRepository.find(command.userId, workout.programId) ?: return@change missingProgram()
-            val check = program.checkStart(LocalDate.now(clock))
+            val check = program.checkStart()
             if (check is DomainResult.Failure) return@change check
             val current = workouts.findInProgress(command.userId)
             if (current != null && current.id != workout.id) return@change activeWorkoutFailure(current.id)
@@ -130,8 +131,11 @@ class WorkoutCommandHandler(
         change(command.userId, command.workoutId) { it.deleteSet(command.setId) }
 
     fun finish(command: FinishWorkoutCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) {
-            it.finishWithSkips(clock.instant(), command.confirmSkips, command.expectedExercises, command.expectedSets)
+        change(command.userId, command.workoutId) { workout ->
+            val finishedAt = clock.instant()
+            workout.finishWithSkips(finishedAt, command.confirmSkips, command.expectedExercises, command.expectedSets).map {
+                programRepository.setStartDateIfAbsent(workout.programId, finishedAt.atZone(ZoneOffset.UTC).toLocalDate())
+            }
         }
 
     fun correctFinishTime(command: CorrectWorkoutFinishTimeCommand): DomainResult<Unit> =

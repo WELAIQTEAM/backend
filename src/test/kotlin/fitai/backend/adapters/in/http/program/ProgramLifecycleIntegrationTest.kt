@@ -41,7 +41,7 @@ class ProgramLifecycleIntegrationTest {
 
     private fun draft(): String {
         val response = request(post("/api/v1/programs"),
-            """{"title":"Strength","start_date":"$today","duration_weeks":2,"phases":[{"title":"Build","duration_weeks":2}]}""")
+            """{"title":"Strength","duration_weeks":2,"phases":[{"title":"Build","duration_weeks":2}]}""")
             .andExpect(status().isCreated).andReturn()
         return json.readTree(response.response.contentAsString)["id"].asText()
     }
@@ -96,8 +96,18 @@ class ProgramLifecycleIntegrationTest {
         val session = start(template)
         request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isConflict)
             .andExpect(jsonPath("$.meta.workoutId").value(session))
-        jdbc.update("update training_programs set start_date=? where id=?", today.minusWeeks(2), UUID.fromString(id))
+        val programPath = "/api/v1/programs/$id"
+        request(get(programPath)).andExpect(jsonPath("$.start_date").doesNotExist())
+            .andExpect(jsonPath("$.current_week").doesNotExist())
         request(post("/api/v1/workouts/$session/finish"), "{}").andExpect(status().isOk)
+        request(get(programPath)).andExpect(jsonPath("$.start_date").value(today.toString()))
+            .andExpect(jsonPath("$.current_week").value(1)).andExpect(jsonPath("$.current_phase").value(1))
+        jdbc.update("update training_programs set start_date=? where id=?", today.minusWeeks(1), UUID.fromString(id))
+        val second = start(template)
+        request(post("/api/v1/workouts/$second/finish"), "{}").andExpect(status().isOk)
+        request(get(programPath)).andExpect(jsonPath("$.start_date").value(today.minusWeeks(1).toString()))
+            .andExpect(jsonPath("$.current_week").value(2))
+        jdbc.update("update training_programs set start_date=? where id=?", today.minusWeeks(2), UUID.fromString(id))
         request(get("/api/v1/programs/$id")).andExpect(jsonPath("$.status").value("active"))
         request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("program.date.invalid"))
@@ -116,7 +126,7 @@ class ProgramLifecycleIntegrationTest {
             org.junit.jupiter.api.Assertions.assertFalse(result.path("isError").asBoolean(false), data)
             return json.readTree(result["content"][0]["text"].asText())
         }
-        val program = call("create_program", """{"body":{"title":"MCP program","startDate":"$today","durationWeeks":1}}""")
+        val program = call("create_program", """{"body":{"title":"MCP program","durationWeeks":1}}""")
         val id = program["id"].asText()
         val template = call("create_workout_template", """{"programId":"$id","body":{"title":"Session"}}""")["id"].asText()
         call("set_program_schedule", """{"programId":"$id","weekdays":[1],"templateIds":["$template"]}""")

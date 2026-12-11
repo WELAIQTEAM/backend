@@ -1,5 +1,6 @@
 package fitai.backend.adapters.`in`.http.progress
 
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.springframework.beans.factory.annotation.Autowired
@@ -28,12 +29,26 @@ class ProgressApiIntegrationTest {
     @Autowired lateinit var jdbc: JdbcTemplate
     @Autowired lateinit var mapper: ObjectMapper
 
+    private val user = "progress-${UUID.randomUUID()}"
+    private val program = UUID.randomUUID()
+
+    @BeforeEach
+    fun createProgram() {
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        jdbc.update("insert into training_programs(id, user_id, title, duration_weeks) values (?, ?, 'Program', 1)", program, user)
+    }
+
+    private fun workout(): UUID {
+        val id = UUID.randomUUID()
+        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date) values (?, ?, ?, 'Workout', current_date)", id, user, program)
+        return id
+    }
+
     @Test
     fun `progress returns charts paginated sets and an all time record scoped by user`() {
-        val user = "progress-${UUID.randomUUID()}"
         val exerciseId = UUID.randomUUID()
-        val firstWorkout = UUID.randomUUID()
-        val secondWorkout = UUID.randomUUID()
+        val firstWorkout = workout()
+        val secondWorkout = workout()
         val recordId = UUID.randomUUID()
         val firstAt = Timestamp.from(Instant.now().minusSeconds(300))
         val secondAt = Timestamp.from(Instant.now().minusSeconds(120))
@@ -67,14 +82,13 @@ class ProgressApiIntegrationTest {
 
     @Test
     fun `exercise pagination preserves period and rejects foreign cursors`() {
-        val user = "progress-${UUID.randomUUID()}"
         val now = Instant.now().minusSeconds(60)
         jdbc.update("insert into exercise_categories(id, name) values (919097, 'Progress pagination')")
         val exercises = List(3) { UUID.randomUUID() }
         exercises.forEachIndexed { index, id ->
             jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919097, ?, 'reps')", id, "Exercise $index")
             jdbc.update("insert into progress_exercise_workouts(user_id, workout_id, exercise_id, workout_started_at, metric_type, metric_value, lifted_volume_kg) values (?, ?, ?, ?, 'reps', ?, 0)",
-                user, UUID.randomUUID(), id, Timestamp.from(now.minusSeconds(index.toLong())), index + 1)
+                user, workout(), id, Timestamp.from(now.minusSeconds(index.toLong())), index + 1)
         }
         val first = mvc.perform(get("/api/v1/progress/exercises").with(jwt().jwt { it.subject(user) }).param("period", "week").param("limit", "1"))
             .andExpect(status().isOk).andExpect(jsonPath("$.items[0].exercise_id").value(exercises[0].toString())).andReturn()
@@ -87,18 +101,17 @@ class ProgressApiIntegrationTest {
 
     @Test
     fun `four actual chart points are preserved and record may be outside the selected period`() {
-        val user = "progress-${UUID.randomUUID()}"
         val exerciseId = UUID.randomUUID()
         val recordId = UUID.randomUUID()
         jdbc.update("insert into exercise_categories(id, name) values (919098, 'Progress records')")
         jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919098, 'Squat', 'reps_weight')", exerciseId)
-        val oldWorkout = UUID.randomUUID()
+        val oldWorkout = workout()
         val oldAt = Timestamp.from(Instant.now().minusSeconds(90L * 24 * 60 * 60))
         jdbc.update("""insert into progress_exercise_sets(set_id,user_id,workout_id,exercise_id,workout_title,workout_started_at,exercise_position,set_position,set_kind,weight_kg,reps,metric_type,metric_value)
             values (?,?,?,?,?,?,0,0,'working',100,5,'weight',100)""", recordId, user, oldWorkout, exerciseId, "Old", oldAt)
         repeat(4) { index ->
             jdbc.update("insert into progress_exercise_workouts(user_id, workout_id, exercise_id, workout_started_at, metric_type, metric_value, lifted_volume_kg) values (?, ?, ?, ?, 'weight', ?, 100)",
-                user, UUID.randomUUID(), exerciseId, Timestamp.from(Instant.now().minusSeconds(300L - index * 30)), 40 + index)
+                user, workout(), exerciseId, Timestamp.from(Instant.now().minusSeconds(300L - index * 30)), 40 + index)
         }
         mvc.perform(get("/api/v1/progress/exercises/$exerciseId").with(jwt().jwt { it.subject(user) }).param("period", "week"))
             .andExpect(status().isOk).andExpect(jsonPath("$.chart.length()").value(4))
@@ -106,7 +119,7 @@ class ProgressApiIntegrationTest {
             .andExpect(jsonPath("$.personal_best.set_id").value(recordId.toString()))
         repeat(4) { index ->
             jdbc.update("insert into progress_exercise_workouts(user_id, workout_id, exercise_id, workout_started_at, metric_type, metric_value, lifted_volume_kg) values (?, ?, ?, ?, 'weight', ?, 100)",
-                user, UUID.randomUUID(), exerciseId, Timestamp.from(Instant.now().minusSeconds(120L - index * 20)), 44 + index)
+                user, workout(), exerciseId, Timestamp.from(Instant.now().minusSeconds(120L - index * 20)), 44 + index)
         }
         mvc.perform(get("/api/v1/progress/exercises/$exerciseId").with(jwt().jwt { it.subject(user) }).param("period", "week"))
             .andExpect(status().isOk).andExpect(jsonPath("$.chart.length()").value(5))
