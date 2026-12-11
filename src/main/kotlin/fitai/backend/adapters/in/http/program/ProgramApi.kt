@@ -29,7 +29,7 @@ interface ProgramApi {
     ): ResponseEntity<*>
 
     @GetMapping
-    @Operation(summary = "List programs", responses = [
+    @Operation(summary = "List current programs (draft and active)", responses = [
         ApiResponse(responseCode = "200", content = [Content(array = io.swagger.v3.oas.annotations.media.ArraySchema(schema = Schema(implementation = ProgramResponse::class)))]),
         ApiResponse(responseCode = "404", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "409", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
@@ -37,6 +37,7 @@ interface ProgramApi {
     ])
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
+        @Parameter(schema = Schema(allowableValues = ["draft", "active"]))
         @RequestParam(required = false) status: String?,
     ): ResponseEntity<*>
 
@@ -60,18 +61,6 @@ interface ProgramApi {
         ApiResponse(responseCode = "422", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     fun activate(
-        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
-        @PathVariable programId: UUID,
-    ): ResponseEntity<*>
-
-    @PostMapping("/{programId}/end-early")
-    @Operation(summary = "End a program and skip remaining scheduled workouts", responses = [
-        ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = ProgramResponse::class))]),
-        ApiResponse(responseCode = "404", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
-        ApiResponse(responseCode = "409", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
-        ApiResponse(responseCode = "422", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
-    ])
-    fun endEarly(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
         @PathVariable programId: UUID,
     ): ResponseEntity<*>

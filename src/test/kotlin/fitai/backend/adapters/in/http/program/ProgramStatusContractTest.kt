@@ -14,14 +14,13 @@ class ProgramStatusContractTest {
     @Test
     fun `responses and filters use the same lowercase status values`() {
         val mapper = JsonMapper.builder().build()
-        val statuses = mapOf("draft" to ProgramStatus.DRAFT, "active" to ProgramStatus.ACTIVE,
-            "closed" to ProgramStatus.CLOSED, "scheduled" to ProgramStatus.SCHEDULED)
+        val statuses = mapOf("draft" to ProgramStatus.DRAFT, "active" to ProgramStatus.ACTIVE)
         for ((value, status) in statuses) {
             assertEquals(mapper.writeValueAsString(value), mapper.writeValueAsString(status))
             assertEquals(status, ListProgramsQuery.fromFilter("user", value).getOrThrow().status)
         }
         assertNull(ListProgramsQuery.fromFilter("user", null).getOrThrow().status)
-        val invalid = assertIs<DomainResult.Failure>(ListProgramsQuery.fromFilter("user", "ACTIVE"))
+        val invalid = assertIs<DomainResult.Failure>(ListProgramsQuery.fromFilter("user", "scheduled"))
         assertEquals("program.status.invalid", invalid.error.code)
     }
 }

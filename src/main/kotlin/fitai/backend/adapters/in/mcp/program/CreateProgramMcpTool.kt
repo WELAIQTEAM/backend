@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 class CreateProgramMcpTool(
     private val createHandler: CreateProgramHandler,
 ) {
-    @McpTool(name = "create_program", description = "Create a draft program")
+    @McpTool(name = "create_program", description = "Create a draft and add workout templates. Finish with set_program_schedule for immediate training. When replacing an existing program, pass prepareForReplacement=true to set_program_schedule and finish with replace_program.")
     fun create(
         @McpToolParam(description = "Program title, duration and ordered phases") body: CreateProgramRequest,
     ): ProgramResponse {

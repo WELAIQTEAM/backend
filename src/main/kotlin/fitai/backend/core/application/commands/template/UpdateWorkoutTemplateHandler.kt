@@ -19,7 +19,6 @@ class UpdateWorkoutTemplateHandler(private val programRepository: ProgramReposit
     fun handle(command: UpdateWorkoutTemplateCommand): DomainResult<WorkoutTemplate> {
         programRepository.lockOwner(command.userId)
         val program = programRepository.find(command.userId, command.programId) ?: return missingProgram()
-        if (program.closedAt != null) return programConflict("Program is closed")
         if (templateRepository.find(command.userId, command.templateId)?.programId != program.id)
             return DomainResult.failure("template.not_found", "Workout template was not found")
         val template = WorkoutTemplate(command.templateId, program.id, command.title.trim(), command.exercises)

@@ -62,28 +62,45 @@ class ProgramLifecycleIntegrationTest {
     }
 
     @Test
-    fun `replace after a running workout completes retries safely and preserves finished results`() {
-        val old = draft()
-        val template = schedule(old)
-        request(post("/api/v1/programs/$old/activate")).andExpect(status().isOk)
-        val session = start(template)
-        val next = draft()
-        schedule(next)
-        val key = UUID.randomUUID().toString()
-        fun replaceWith(id: String) = request(post("/api/v1/programs/$old/replace").header("Idempotency-Key", key),
-            """{"replacement_program_id":"$id"}""")
-        replaceWith(next).andExpect(status().isConflict)
-            .andExpect(jsonPath("$.meta.workoutId").value(session))
-        request(post("/api/v1/programs/$old/end-early")).andExpect(status().isConflict)
-        request(get("/api/v1/programs/$next")).andExpect(jsonPath("$.status").value("draft"))
-        request(post("/api/v1/workouts/$session/finish"), "{}").andExpect(status().isOk)
-        repeat(2) { replaceWith(next).andExpect(status().isOk).andExpect(jsonPath("$.new_program_id").value(next)) }
-        replaceWith(old).andExpect(status().isConflict).andExpect(jsonPath("$.code").value("program.key.conflict"))
-        request(get("/api/v1/programs/$old")).andExpect(jsonPath("$.counts.finished").value(1))
-            .andExpect(jsonPath("$.counts.skipped").value(0)).andExpect(jsonPath("$.closure_reason").value("replaced"))
-        request(get("/api/v1/programs/$next")).andExpect(jsonPath("$.status").value("active"))
-        request(post("/api/v1/programs/$next/end-early")).andExpect(status().isOk)
-        request(get("/api/v1/programs/$next")).andExpect(jsonPath("$.closure_reason").value("ended_early"))
+    fun `switching programs preserves history and supports retries and switching back`() {
+        val first = draft()
+        val firstTemplate = schedule(first)
+        request(post("/api/v1/programs/$first/activate")).andExpect(status().isOk)
+        val workout = start(firstTemplate)
+        val second = draft()
+        val secondTemplate = schedule(second)
+        fun switch(from: String, to: String, key: String) =
+            request(post("/api/v1/programs/$from/replace").header("Idempotency-Key", key),
+                """{"replacement_program_id":"$to"}""")
+
+        switch(first, second, "switch-1").andExpect(status().isConflict)
+            .andExpect(jsonPath("$.meta.workoutId").value(workout))
+        request(post("/api/v1/workouts/$workout/finish"), "{}").andExpect(status().isOk)
+        repeat(2) { switch(first, second, "switch-1").andExpect(status().isOk) }
+        request(get("/api/v1/programs/$first")).andExpect(jsonPath("$.status").value("draft"))
+            .andExpect(jsonPath("$.counts.finished").value(1)).andExpect(jsonPath("$.start_date").doesNotExist())
+        val nextWorkout = start(secondTemplate)
+        request(post("/api/v1/workouts/$nextWorkout/finish"), "{}").andExpect(status().isOk)
+        switch(second, first, "switch-1").andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("program.key.conflict"))
+        switch(second, first, "switch-2").andExpect(status().isOk)
+        switch(first, second, "switch-3").andExpect(status().isOk)
+        request(get("/api/v1/programs/$second")).andExpect(jsonPath("$.status").value("active"))
+    }
+
+    @Test
+    fun `list filters programs by their activation state`() {
+        val draftId = draft()
+        val activeId = draft()
+        schedule(activeId)
+        request(post("/api/v1/programs/$activeId/activate")).andExpect(status().isOk)
+        for ((state, id) in mapOf("draft" to draftId, "active" to activeId)) {
+            request(get("/api/v1/programs").param("status", state))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].status").value(state))
+        }
     }
 
     @Test
@@ -130,8 +147,16 @@ class ProgramLifecycleIntegrationTest {
         val id = program["id"].asText()
         val template = call("create_workout_template", """{"programId":"$id","body":{"title":"Session"}}""")["id"].asText()
         call("set_program_schedule", """{"programId":"$id","weekdays":[1],"templateIds":["$template"]}""")
-        val activated = call("activate_program", """{"programId":"$id"}""")
+        val activated = call("get_program", """{"programId":"$id"}""")
         org.junit.jupiter.api.Assertions.assertEquals("active", activated["status"].asText())
+        val session = start(template)
+        request(post("/api/v1/workouts/$session/finish"), "{}").andExpect(status().isOk)
+
+        val next = draft()
+        val nextTemplate = call("create_workout_template", """{"programId":"$next","body":{"title":"Next session"}}""")["id"].asText()
+        call("set_program_schedule", """{"programId":"$next","weekdays":[1],"templateIds":["$nextTemplate"],"prepareForReplacement":true}""")
+        call("replace_program", """{"programId":"$id","body":{"replacementProgramId":"$next"},"key":"mcp-switch"}""")
+        start(nextTemplate)
     }
 
     @Test

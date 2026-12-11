@@ -14,9 +14,8 @@ class ProgramController(
     private val createHandler: CreateProgramHandler,
     private val listHandler: ListProgramsQueryHandler,
     private val getHandler: GetProgramQueryHandler,
-    private val activateHandler: ActivateProgramHandler,
-    private val endEarlyHandler: EndProgramEarlyHandler,
     private val replaceHandler: ReplaceProgramHandler,
+    private val activateHandler: ActivateProgramHandler,
 ) : ProgramApi {
     override fun create(jwt: Jwt, body: CreateProgramRequest): ResponseEntity<*> {
         val query = CreateProgramCommand(
@@ -50,14 +49,6 @@ class ProgramController(
     override fun activate(jwt: Jwt, programId: UUID): ResponseEntity<*> {
         val query = ActivateProgramCommand(userId = requireNotNull(jwt.subject), programId = programId)
         return activateHandler.handle(query).fold(
-            onSuccess = { ResponseEntity.status(200).body(it.toHttp()) },
-            onFailure = ::errorResponse,
-        )
-    }
-
-    override fun endEarly(jwt: Jwt, programId: UUID): ResponseEntity<*> {
-        val query = EndProgramEarlyCommand(userId = requireNotNull(jwt.subject), programId = programId)
-        return endEarlyHandler.handle(query).fold(
             onSuccess = { ResponseEntity.status(200).body(it.toHttp()) },
             onFailure = ::errorResponse,
         )

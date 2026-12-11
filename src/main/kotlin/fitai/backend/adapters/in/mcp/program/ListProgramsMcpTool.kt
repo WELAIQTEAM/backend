@@ -17,7 +17,7 @@ class ListProgramsMcpTool(
 ) {
     @McpTool(name = "list_programs", description = "List programs")
     fun list(
-        @McpToolParam(description = "Optional draft, scheduled, active or closed status", required = false) status: String?,
+        @McpToolParam(description = "Optional status: draft or active", required = false) status: String?,
     ): List<ProgramResponse> {
         val query = ListProgramsQuery.fromFilter(userId = currentMcpUserId(), status = status)
         return query.map(listHandler::handle).fold(

@@ -9,6 +9,7 @@ import java.util.UUID
 
 data class ProgramPhase(val title: String, val durationWeeks: Int)
 data class WorkoutCounts(val total: Int, val finished: Int, val skipped: Int)
+
 data class ProgramReplacement(val oldProgramId: UUID, val newProgramId: UUID)
 
 data class TrainingProgram(
@@ -19,15 +20,9 @@ data class TrainingProgram(
     val durationWeeks: Int,
     val phases: List<ProgramPhase>,
     val activatedAt: Instant? = null,
-    val closedAt: Instant? = null,
-    val closureReason: String? = null,
     val schedule: ProgramSchedule = ProgramSchedule(),
 ) {
-    fun status(): ProgramStatus = when {
-        closedAt != null -> ProgramStatus.CLOSED
-        activatedAt == null -> ProgramStatus.DRAFT
-        else -> ProgramStatus.ACTIVE
-    }
+    fun status(): ProgramStatus = if (activatedAt == null) ProgramStatus.DRAFT else ProgramStatus.ACTIVE
 
     fun checkDate(date: LocalDate): DomainResult<Unit> =
         if (startDate == null || ChronoUnit.DAYS.between(startDate, date) in 0 until durationWeeks * 7L) DomainResult.success(Unit)
@@ -38,18 +33,18 @@ data class TrainingProgram(
         else programConflict("Activate the program before starting a workout")
 
     fun activate(at: Instant): DomainResult<TrainingProgram> = when {
-        closedAt != null -> programConflict("Program is closed")
         activatedAt != null -> DomainResult.success(this)
         schedule.weekdays.isEmpty() || schedule.templateIds.isEmpty() -> programConflict("Configure the workout schedule before activation")
         else -> DomainResult.success(copy(activatedAt = at))
     }
 
-    fun close(at: Instant, reason: String, running: UUID?): DomainResult<TrainingProgram> = when {
-        closureReason == "ended_early" && reason == closureReason -> DomainResult.success(this)
-        activatedAt == null || closedAt != null -> programConflict("Program must be open")
-        running != null -> DomainResult.failure(DomainError("program.workout_in_progress",
-            "Finish the workout before closing the program", mapOf("workoutId" to running.toString())))
-        else -> DomainResult.success(copy(closedAt = at, closureReason = reason))
+    fun returnToDraft(runningWorkout: UUID?): DomainResult<TrainingProgram> = when {
+        status() != ProgramStatus.ACTIVE -> programConflict("Only an active program can be replaced")
+        runningWorkout != null -> DomainResult.failure(DomainError(
+            "program.workout_in_progress", "Finish the workout before replacing the program",
+            mapOf("workoutId" to runningWorkout.toString()),
+        ))
+        else -> DomainResult.success(copy(activatedAt = null, startDate = null))
     }
 
     companion object {

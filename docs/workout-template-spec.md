@@ -63,7 +63,7 @@
 
 Сохраните расписание через `PUT /api/v1/programs/{programId}/schedule` с полями `weekdays` (различные числа от 1 для понедельника до 7 для воскресенья) и `template_ids` (упорядоченный непустой цикл шаблонов этой программы). После этого можно вызвать `POST /api/v1/programs/{programId}/activate`. Чтение программы возвращает поле `schedule`.
 
-Агент может выполнить тот же сценарий через MCP-инструменты `create_program`, `create_workout_template`, `set_program_schedule` и `activate_program`. Для выполнения доступны `list_workout_templates` и `start_workout` с ID шаблона.
+Агент может выполнить тот же сценарий через MCP-инструменты `create_program`, `create_workout_template` и `set_program_schedule`. Последний вызов сохраняет расписание и активирует программу. Для выполнения доступны `list_workout_templates` и `start_workout` с ID шаблона.
 
 ## Перенос данных
 

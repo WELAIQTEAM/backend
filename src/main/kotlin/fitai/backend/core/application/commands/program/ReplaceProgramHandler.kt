@@ -14,7 +14,6 @@ data class ReplaceProgramCommand(val userId: String, val programId: UUID, val re
 class ReplaceProgramHandler(
     private val programRepository: ProgramRepository,
     private val clock: Clock,
-    private val programClosure: ProgramClosure,
 ) {
     @Transactional
     fun handle(query: ReplaceProgramCommand): DomainResult<ProgramReplacement> {
@@ -27,11 +26,12 @@ class ReplaceProgramHandler(
         }
         val old = programRepository.find(query.userId, query.programId) ?: return missingProgram()
         val draft = programRepository.find(query.userId, query.replacementProgramId) ?: return missingProgram()
-        if (old.id == draft.id || draft.activatedAt != null) return programConflict("Replacement must be another draft")
+        if (old.id == draft.id || draft.status() != ProgramStatus.DRAFT)
+            return programConflict("Replacement must be another draft")
         val at = clock.instant()
-        return old.close(at, "replaced", programRepository.running(old.id)).flatMap { closed ->
+        return old.returnToDraft(programRepository.running(old.id)).flatMap { previous ->
             draft.activate(at).map { activated ->
-                programClosure.saveAndSkip(closed, at)
+                programRepository.saveLifecycle(previous)
                 programRepository.saveLifecycle(activated)
                 programRepository.recordReplacement(query.userId, query.key, replacement, at)
                 replacement

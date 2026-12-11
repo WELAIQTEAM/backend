@@ -48,10 +48,18 @@ class WorkoutTemplateMcpTools(
         @McpToolParam(description = "Calendar date for recommendation, defaults to today UTC", required = false) date: LocalDate?): TemplatePreview =
         listHandler.handle(ListWorkoutTemplatesQuery(currentMcpUserId(), programId, date)).fold({ it }, ::failure)
 
-    @McpTool(name = "set_program_schedule", description = "Set ISO weekdays (1 Monday to 7 Sunday) and ordered template UUID cycle.")
+    @McpTool(name = "set_program_schedule", description = "Finish setup after creating all templates. Saves the schedule and activates the program for immediate training.")
     fun schedule(
         @McpToolParam(description = "Program UUID") programId: UUID, 
         @McpToolParam(description = "ISO weekdays, Monday is 1") weekdays: List<Int>, 
-        @McpToolParam(description = "Template UUIDs in cycle order") templateIds: List<UUID>): ProgramSchedule =
-        scheduleHandler.handle(SetProgramScheduleCommand(currentMcpUserId(), programId, ProgramSchedule(weekdays, templateIds))).fold({ it }, ::failure)
+        @McpToolParam(description = "Template UUIDs in cycle order") templateIds: List<UUID>,
+        @McpToolParam(description = "Set true to stage a draft for replace_program", required = false)
+        prepareForReplacement: Boolean?,
+    ): ProgramSchedule {
+        val command = SetProgramScheduleCommand(
+            userId = currentMcpUserId(), programId = programId, schedule = ProgramSchedule(weekdays, templateIds),
+            activateWhenReady = prepareForReplacement != true,
+        )
+        return scheduleHandler.handle(command).fold({ it }, ::failure)
+    }
 }

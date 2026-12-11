@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 class ReplaceProgramMcpTool(
     private val replaceHandler: ReplaceProgramHandler,
 ) {
-    @McpTool(name = "replace_program", description = "Replace an open program with a prepared draft")
+    @McpTool(name = "replace_program", description = "Switch from the active program to a prepared draft. Configure the draft with set_program_schedule(prepareForReplacement=true) first.")
     fun replace(
         @McpToolParam(description = "Program UUID") programId: UUID,
         @McpToolParam(description = "Prepared replacement program") body: ReplaceProgramRequest,

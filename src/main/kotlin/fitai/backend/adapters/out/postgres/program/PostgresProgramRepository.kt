@@ -26,8 +26,7 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
                 TrainingProgram(rs.getObject("id", UUID::class.java), rs.getString("user_id"), rs.getString("title"),
                     rs.getObject("start_date", LocalDate::class.java), rs.getInt("duration_weeks"),
                     listOf(ProgramPhase(rs.getString("phase_title"), rs.getInt("phase_weeks"))),
-                    rs.getTimestamp("activated_at")?.toInstant(), rs.getTimestamp("closed_at")?.toInstant(),
-                    rs.getString("closure_reason"), mapper.readValue(rs.getString("schedule"), ProgramSchedule::class.java))
+                    rs.getTimestamp("activated_at")?.toInstant(), mapper.readValue(rs.getString("schedule"), ProgramSchedule::class.java))
             }, *parameters)
         return rows.groupBy { it.id }.values.map { group -> group.first().copy(phases = group.flatMap { it.phases }) }
     }
@@ -53,8 +52,8 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
     }
 
     override fun saveLifecycle(program: TrainingProgram) {
-        jdbc.update("update training_programs set activated_at=?, closed_at=?, closure_reason=? where id=?",
-            program.activatedAt?.let(Timestamp::from), program.closedAt?.let(Timestamp::from), program.closureReason, program.id)
+        jdbc.update("update training_programs set activated_at=?, start_date=? where id=?",
+            program.activatedAt?.let(Timestamp::from), program.startDate, program.id)
     }
 
     override fun counts(id: UUID) = jdbc.queryForObject("""
@@ -65,16 +64,9 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
         "select id from workouts where program_id=? and started_at is not null and finished_at is null order by id limit 1",
         UUID::class.java, id).firstOrNull()
 
-    override fun skipScheduled(id: UUID, at: Instant) = jdbc.queryForList("""
-        update workouts set skipped_at=? where program_id=? and started_at is null and skipped_at is null returning id
-    """, UUID::class.java, Timestamp.from(at), id).filterNotNull()
-
     override fun replacement(userId: String, key: String) = jdbc.query(
         "select old_program_id,new_program_id from program_replacements where user_id=? and idempotency_key=?",
         { rs, _ -> ProgramReplacement(rs.getObject(1, UUID::class.java), rs.getObject(2, UUID::class.java)) }, userId, key).singleOrNull()
-
-    override fun replacedBy(id: UUID) = jdbc.queryForList(
-        "select new_program_id from program_replacements where old_program_id=?", UUID::class.java, id).singleOrNull()
 
     override fun recordReplacement(userId: String, key: String, replacement: ProgramReplacement, at: Instant) {
         jdbc.update("insert into program_replacements(user_id,idempotency_key,old_program_id,new_program_id,replaced_at) values (?,?,?,?,?)",
