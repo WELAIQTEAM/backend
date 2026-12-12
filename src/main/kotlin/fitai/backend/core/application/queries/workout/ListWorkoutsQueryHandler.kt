@@ -1,10 +1,9 @@
 package fitai.backend.core.application.queries.workout
 
 import fitai.backend.core.ports.catalog.CatalogReadRepository
-import fitai.backend.core.ports.workout.ScheduledDateOrder
+import fitai.backend.core.ports.workout.StartedAtOrder
 import fitai.backend.core.ports.workout.WorkoutReadRepository
 import fitai.backend.shared.domain.DomainResult
-import java.time.LocalDate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -14,9 +13,7 @@ data class ListWorkoutsQuery(
     val limit: Int = 50,
     val offset: Int = 0,
     val programId: java.util.UUID? = null,
-    val sort: String = "scheduledAt:asc",
-    val scheduledFrom: LocalDate? = null,
-    val scheduledTo: LocalDate? = null,
+    val sort: String = "startedAt:desc",
 )
 
 @Service
@@ -26,7 +23,7 @@ class ListWorkoutsQueryHandler(
 ) {
     @Transactional(readOnly = true)
     fun handle(query: ListWorkoutsQuery): DomainResult<List<WorkoutDetail>> {
-        if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("scheduled", "in_progress", "finished", "skipped") })) {
+        if (query.status != null && (query.status.isEmpty() || query.status.any { it !in setOf("in_progress", "finished") })) {
             return DomainResult.failure("workout.status.invalid", "Invalid workout status")
         }
         if (query.limit !in 1..100) {
@@ -35,10 +32,10 @@ class ListWorkoutsQueryHandler(
         if (query.offset < 0) {
             return DomainResult.failure("workout.offset.invalid", "Offset must be non-negative")
         }
-        val scheduledDateOrder = when (query.sort) {
-            "scheduledAt:asc" -> ScheduledDateOrder.ASC
-            "scheduledAt:desc" -> ScheduledDateOrder.DESC
-            else -> return DomainResult.failure("workout.sort.invalid", "Sort must be scheduledAt:asc or scheduledAt:desc")
+        val startedAtOrder = when (query.sort) {
+            "startedAt:asc" -> StartedAtOrder.ASC
+            "startedAt:desc" -> StartedAtOrder.DESC
+            else -> return DomainResult.failure("workout.sort.invalid", "Sort must be startedAt:asc or startedAt:desc")
         }
         val workouts = workoutRepository.list(
             query.userId,
@@ -46,9 +43,7 @@ class ListWorkoutsQueryHandler(
             query.limit,
             query.offset,
             query.programId,
-            scheduledDateOrder,
-            scheduledFrom = query.scheduledFrom,
-            scheduledTo = query.scheduledTo,
+            startedAtOrder,
         )
         val idsByWorkout = workouts.map { workout ->
             (workout.plan.map { it.exerciseId } + workout.executions.mapNotNull { it.actualExerciseId }).distinct()

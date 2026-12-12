@@ -1,6 +1,5 @@
 package fitai.backend.core.application.commands.workout
 
-import fitai.backend.core.domain.model.workout.PlannedExerciseDraft
 import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.core.ports.workout.WorkoutExerciseCatalog
 import fitai.backend.core.ports.workout.WorkoutRepository
@@ -29,46 +28,8 @@ class WorkoutCommandHandler(
     private val domainEventDispatcher: DomainEventDispatcher,
 ) {
 
-    fun updateMetadata(command: UpdateWorkoutMetadataCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) {
-            val program = programRepository.find(command.userId, it.programId) ?: return@change missingProgram()
-            val check = program.checkRescheduleDate(command.scheduledDate)
-            if (check is DomainResult.Failure) return@change check
-            it.changeMetadata(command.title, command.scheduledDate, command.notes)
-        }
-
-    fun replacePlan(command: ReplaceWorkoutPlanCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) { workout ->
-            val drafts = mutableListOf<PlannedExerciseDraft>()
-            for (item in command.exercises) {
-                val type = exercises.measurementType(item.exerciseId)
-                    ?: return@change failure("exercise.not_found", "Exercise was not found")
-                drafts += PlannedExerciseDraft(item.exerciseId, type, item.notes, item.sets, item.restSeconds)
-            }
-            workout.replacePlan(drafts)
-        }
-
-    fun createSuperset(command: CreateWorkoutSupersetCommand): DomainResult<UUID> =
-        change(command.userId, command.workoutId) { it.createSuperset(command.plannedExerciseIds) }
-
     fun reorderExercises(command: ReorderWorkoutExercisesCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) { it.reorderExercises(command.plannedExerciseIds) }
-
-    fun updateSuperset(command: UpdateWorkoutSupersetCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) { it.updateSuperset(command.supersetId, command.plannedExerciseIds) }
-
-    fun removeSuperset(command: RemoveWorkoutSupersetCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) { it.removeSuperset(command.supersetId) }
-
-    fun start(command: WorkoutByIdCommand): DomainResult<Unit> =
-        change(command.userId, command.workoutId) { workout ->
-            val program = programRepository.find(command.userId, workout.programId) ?: return@change missingProgram()
-            val check = program.checkStart()
-            if (check is DomainResult.Failure) return@change check
-            val current = workouts.findInProgress(command.userId)
-            if (current != null && current.id != workout.id) return@change activeWorkoutFailure(current.id)
-            workout.start(clock.instant())
-        }
 
     fun addExercise(command: AddWorkoutExerciseCommand): DomainResult<UUID> =
         change(command.userId, command.workoutId) { workout ->
@@ -152,7 +113,6 @@ class WorkoutCommandHandler(
         if (!programRepository.lockOwner(userId)) return failure("profile.required", "Create your profile before using workouts")
         val workout = workouts.findForUpdate(userId, workoutId)
             ?: return failure("not_found", "Workout was not found")
-        if (workout.skippedAt != null) return programConflict("Skipped workout is closed")
         val result = operation(workout)
         if (result is DomainResult.Success) {
             workouts.save(workout)

@@ -5,15 +5,14 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
 
-enum class WorkoutStatus { SCHEDULED, IN_PROGRESS, FINISHED, SKIPPED }
+enum class WorkoutStatus { IN_PROGRESS, FINISHED }
 enum class ExerciseOutcome { PENDING, PERFORMED, SKIPPED }
 enum class SetOutcome { PERFORMED, SKIPPED }
 enum class SetKind { WORKING, WARMUP }
 
 data class PlannedSetDraft(
     val kind: SetKind = SetKind.WORKING,
-    val minReps: Int? = null,
-    val maxReps: Int? = null,
+    val reps: Int? = null,
     val targetWeightKg: BigDecimal? = null,
     val targetDurationSec: Int? = null,
     val targetDistanceM: BigDecimal? = null,

@@ -13,21 +13,22 @@ import kotlin.test.assertEquals
 class SetMeasurementRulesTest {
     @Test
     fun `planned targets enforce required and optional measurements`() {
-        val reps = PlannedSetDraft(minReps = 8, maxReps = 10)
+        val reps = PlannedSetDraft(reps = 8)
         val duration = PlannedSetDraft(targetDurationSec = 60)
         val cases = listOf(
             Triple(MeasurementType.REPS, reps, true),
+            Triple(MeasurementType.REPS, reps.copy(reps = -1), false),
             Triple(MeasurementType.REPS, reps.copy(targetWeightKg = BigDecimal.TEN), true),
             Triple(MeasurementType.REPS_WEIGHT, reps, false),
             Triple(MeasurementType.REPS_WEIGHT, reps.copy(targetWeightKg = BigDecimal.ZERO), true),
-            Triple(MeasurementType.REPS, reps.copy(maxReps = null), false),
+            Triple(MeasurementType.REPS, reps.copy(reps = null), false),
             Triple(MeasurementType.REPS, reps.copy(targetDurationSec = 60), false),
             Triple(MeasurementType.DURATION, duration, true),
             Triple(MeasurementType.DURATION, duration.copy(targetDistanceM = BigDecimal.TEN), true),
             Triple(MeasurementType.DISTANCE_DURATION, duration, false),
             Triple(MeasurementType.DISTANCE_DURATION, duration.copy(targetDistanceM = BigDecimal.ZERO), true),
             Triple(MeasurementType.DISTANCE_DURATION, PlannedSetDraft(targetDistanceM = BigDecimal.TEN), false),
-            Triple(MeasurementType.DURATION, duration.copy(minReps = 1), false),
+            Triple(MeasurementType.DURATION, duration.copy(reps = 1), false),
         )
         cases.forEach { (type, draft, valid) ->
             assertEquals(valid, PlannedSetTargets.create(draft, type) is DomainResult.Success, "$type: $draft")
@@ -58,7 +59,7 @@ class SetMeasurementRulesTest {
     }
     @Test
     fun `recording and correcting sets validate against the actual exercise type`() {
-        val workout = (Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.EPOCH) as DomainResult.Success).value
+        val workout = startedWorkout(at = Instant.EPOCH)
         val executionId = (workout.selectExercise(UUID.randomUUID()) as DomainResult.Success).value
         val reps = SetValues(SetOutcome.PERFORMED, reps = 10)
         assertIs<DomainResult.Failure>(workout.recordSet(executionId, reps, MeasurementType.REPS_WEIGHT))
@@ -71,7 +72,7 @@ class SetMeasurementRulesTest {
 
     @Test
     fun `set times are independently optional and finish cannot precede start`() {
-        val workout = (Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", Instant.EPOCH) as DomainResult.Success).value
+        val workout = startedWorkout(at = Instant.EPOCH)
         val executionId = (workout.selectExercise(UUID.randomUUID()) as DomainResult.Success).value
         val start = Instant.ofEpochMilli(1000)
         val values = SetValues(SetOutcome.PERFORMED, reps = 1)

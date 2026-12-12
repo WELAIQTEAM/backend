@@ -74,7 +74,7 @@ class OpenApiNamingTest {
 
     @Test
     fun `workout list response contains exercises without plan or executions`() {
-        val response = WorkoutSummaryResponse(UUID.randomUUID(), UUID.randomUUID(), "Training", null, null, null, null, "scheduled", emptyList())
+        val response = WorkoutSummaryResponse(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "Training", 0, null, null, "in_progress", emptyList())
         for (json in listOf(mapper.readTree(mapper.writeValueAsString(response)), mapper.readTree(JsonHelper().toJson(response)))) {
             assertTrue(json.has("exercises"))
             assertFalse(json.has("plan"))
@@ -90,24 +90,28 @@ class OpenApiNamingTest {
 
         val id = UUID.randomUUID()
         val workout = WorkoutResponse(
-            null, UUID.randomUUID(), id, "Training", null, 0, null, null, "in_progress",
-            listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", 0, 10, null, null, null)))),
+            id, UUID.randomUUID(), id, "Training", 0, null, null, "in_progress",
+            listOf(PlannedExerciseResponse(id, id, 0, null, listOf(PlannedSetResponse(id, 0, "working", null, null, null, 10)))),
             emptyList(),
             emptyList(),
         )
         val json = mapper.readTree(mapper.writeValueAsString(workout))
         assertFalse(json.has("scheduled_date"))
         assertTrue(json.has("started_at_ms"))
+        assertTrue(json.has("template_id"))
+        assertFalse(json.has("skipped_at"))
         assertTrue(json.has("executions"))
         val set = json["plan"][0]["sets"][0]
         assertFalse(set.has("target_weight_kg"))
-        assertTrue(set.has("min_reps"))
+        assertEquals(10, set["reps"].asInt())
+        assertFalse(set.has("min_reps"))
+        assertFalse(set.has("max_reps"))
 
         // MCP tool callbacks use JsonHelper's own mapper rather than Spring's HTTP mapper.
         val mcpJson = mapper.readTree(JsonHelper().toJson(workout))
         assertFalse(mcpJson.has("scheduledDate"))
         assertFalse(mcpJson["plan"][0]["sets"][0].has("targetWeightKg"))
-        assertTrue(mcpJson["plan"][0]["sets"][0].has("minReps"))
+        assertTrue(mcpJson["plan"][0]["sets"][0].has("reps"))
     }
 
 }

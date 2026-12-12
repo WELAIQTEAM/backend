@@ -64,12 +64,12 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
             select program.*, totals.*
             from ($programs where p.user_id = ? $filter) program
             cross join lateral (
-                select count(*) as total, count(finished_at) as finished, count(skipped_at) as skipped
+                select count(*) as total, count(finished_at) as finished
                 from workouts where program_id = program.id
             ) totals
             order by program.start_date desc, program.id
         """, { rs, _ ->
-            ProgramWithCounts(readProgram(rs), WorkoutCounts(rs.getInt("total"), rs.getInt("finished"), rs.getInt("skipped")))
+            ProgramWithCounts(readProgram(rs), WorkoutCounts(rs.getInt("total"), rs.getInt("finished")))
         }, userId)
     }
 
@@ -96,11 +96,11 @@ class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapp
     }
 
     override fun counts(id: UUID) = jdbc.queryForObject("""
-        select count(*), count(finished_at), count(skipped_at) from workouts where program_id = ?
-    """, { rs, _ -> WorkoutCounts(rs.getInt(1), rs.getInt(2), rs.getInt(3)) }, id)
+        select count(*), count(finished_at) from workouts where program_id = ?
+    """, { rs, _ -> WorkoutCounts(rs.getInt(1), rs.getInt(2)) }, id)
 
     override fun running(id: UUID) = jdbc.queryForList(
-        "select id from workouts where program_id=? and started_at is not null and finished_at is null order by id limit 1",
+        "select id from workouts where program_id=? and finished_at is null order by id limit 1",
         UUID::class.java, id).firstOrNull()
 
     override fun replacement(userId: String, key: String) = jdbc.query(

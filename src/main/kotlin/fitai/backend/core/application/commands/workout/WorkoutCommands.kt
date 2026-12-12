@@ -1,33 +1,9 @@
 package fitai.backend.core.application.commands.workout
 
-import fitai.backend.core.domain.model.workout.PlannedSetDraft
 import fitai.backend.core.domain.model.workout.SetValues
 import java.time.Instant
-import java.time.LocalDate
 import java.util.*
 
-data class UpdateWorkoutMetadataCommand(
-    val userId: String,
-    val workoutId: UUID,
-    val title: String,
-    val scheduledDate: LocalDate,
-    val notes: String?,
-)
-
-data class PlannedExerciseCommand(
-    val exerciseId: UUID,
-    val notes: String? = null,
-    val sets: List<PlannedSetDraft> = emptyList(),
-    val restSeconds: Int = 0,
-)
-
-data class ReplaceWorkoutPlanCommand(
-    val userId: String,
-    val workoutId: UUID,
-    val exercises: List<PlannedExerciseCommand>,
-)
-
-data class WorkoutByIdCommand(val userId: String, val workoutId: UUID)
 data class ReorderWorkoutExercisesCommand(val userId: String, val workoutId: UUID, val plannedExerciseIds: List<UUID>)
 
 data class ChangeSelectedExerciseCommand(
@@ -77,9 +53,6 @@ data class CorrectSkippedExerciseCommand(
     val notes: String?,
 )
 
-data class CreateWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val plannedExerciseIds: List<UUID>)
-data class UpdateWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val supersetId: UUID, val plannedExerciseIds: List<UUID>)
-data class RemoveWorkoutSupersetCommand(val userId: String, val workoutId: UUID, val supersetId: UUID)
 
 
 data class AddWorkoutExerciseCommand(val userId: String, val workoutId: UUID, val exerciseId: UUID, val notes: String? = null)

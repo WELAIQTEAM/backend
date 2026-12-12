@@ -74,7 +74,7 @@ data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String,
                     return DomainResult.failure("template.plan.invalid", "Weight or distance exceeds the supported precision")
                 val kind = SetKind.entries.find { it.name.lowercase() == target.setKind }
                     ?: return DomainResult.failure("template.plan.invalid", "Unknown set kind")
-                PlannedSetDraft(kind, target.reps, target.reps, target.weightKg, target.durationSec, target.distanceM)
+                PlannedSetDraft(kind, target.reps, target.weightKg, target.durationSec, target.distanceM)
             }
             drafts += PlannedExerciseDraft(exercise.exerciseId, type, exercise.notes, sets, exercise.restSeconds, exercise.templateExerciseId)
         }
@@ -83,7 +83,7 @@ data class WorkoutTemplate(val id: UUID, val programId: UUID, val title: String,
             val groups = exercises.zip(plan.exercises).groupBy { it.first.supersetId }
             for ((group, members) in groups) {
                 if (group == null) continue
-                when (val result = plan.changeSuperset(UUID.randomUUID(), members.map { it.second.id }, true)) {
+                when (val result = plan.addSuperset(UUID.randomUUID(), members.map { it.second.id })) {
                     is DomainResult.Failure -> return result
                     is DomainResult.Success -> plan = result.value
                 }

@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.util.UUID
 
 data class ProgramPhase(val title: String, val durationWeeks: Int)
-data class WorkoutCounts(val total: Int, val finished: Int, val skipped: Int)
+data class WorkoutCounts(val total: Int, val finished: Int)
 
 data class ProgramReplacement(val oldProgramId: UUID, val newProgramId: UUID)
 
@@ -44,10 +44,6 @@ class TrainingProgram private constructor(
         else activate(at)
 
     fun status(): ProgramStatus = if (activatedAt == null) ProgramStatus.DRAFT else ProgramStatus.ACTIVE
-
-    fun checkRescheduleDate(date: LocalDate): DomainResult<Unit> =
-        if (startDate == null || !date.isBefore(startDate)) DomainResult.success(Unit)
-        else DomainResult.failure("program.date.invalid", "Workout date precedes the program start")
 
     fun checkStart(): DomainResult<Unit> =
         if (status() == ProgramStatus.ACTIVE) DomainResult.success(Unit)

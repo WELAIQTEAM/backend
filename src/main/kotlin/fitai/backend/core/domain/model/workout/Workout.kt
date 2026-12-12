@@ -7,10 +7,8 @@ import fitai.backend.shared.domain.DomainResult
 import fitai.backend.shared.domain.DomainResult.Success
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import java.time.Instant
-import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import fitai.backend.core.domain.model.workout.events.WorkoutStatusChanged
 import fitai.backend.core.domain.model.workout.events.WorkoutCompleted
@@ -22,18 +20,10 @@ class Workout private constructor(
     id: UUID,
     val userId: String,
     val programId: UUID,
-    title: String,
-    scheduledDate: LocalDate?,
-    startedAt: Instant?,
+    val title: String,
+    val templateId: UUID,
+    val startedAt: Instant,
 ) : AggregateRoot<UUID>(id) {
-    var templateId: UUID? = null
-        private set
-    var title: String = title
-        private set
-    var scheduledDate: LocalDate? = scheduledDate
-        private set
-    var startedAt: Instant? = startedAt
-        private set
     var finishedAt: Instant? = null
         private set
     var notes: String? = null
@@ -48,44 +38,8 @@ class Workout private constructor(
 
     val plannedExercises: ImmutableList<PlannedExercise> get() = plan.exercises
     val exerciseExecutions: ImmutableList<ExerciseExecution> get() = actual
-    var skippedAt: Instant? = null
-        private set
-
     val status: WorkoutStatus
-        get() = when {
-            skippedAt != null -> WorkoutStatus.SKIPPED
-            finishedAt != null -> WorkoutStatus.FINISHED
-            startedAt != null -> WorkoutStatus.IN_PROGRESS
-            else -> WorkoutStatus.SCHEDULED
-        }
-
-    fun changeMetadata(title: String, scheduledDate: LocalDate, notes: String?): DomainResult<Unit> {
-        if (startedAt != null) return fail("plan.frozen", "Plan is frozen after workout start")
-
-        val normalized = title.trim()
-        if (normalized != this.title) {
-            validateTitle(normalized)?.let { return it }
-        }
-
-        this.title = normalized
-        this.scheduledDate = scheduledDate
-        this.notes = notes
-
-        return Success(Unit)
-    }
-
-    fun replacePlan(exercises: List<PlannedExerciseDraft>): DomainResult<Unit> {
-        if (startedAt != null) {
-            return fail("plan.frozen", "Plan is frozen after workout start")
-        }
-
-        return when (val result = WorkoutPlan.fromDrafts(exercises)) {
-            is DomainResult.Failure -> result
-            is Success -> {
-                plan = result.value; Success(Unit)
-            }
-        }
-    }
+        get() = if (finishedAt == null) WorkoutStatus.IN_PROGRESS else WorkoutStatus.FINISHED
 
     fun changeExerciseRest(plannedExerciseId: UUID, restSeconds: Int): DomainResult<Unit> {
         if (finishedAt != null) return fail("rest_seconds.finished", "Cannot change rest in a finished workout")
@@ -129,7 +83,7 @@ class Workout private constructor(
         val incompatible = planned.sets.any { set ->
             val targets = set.targets
             PlannedSetTargets.create(
-                PlannedSetDraft(set.kind, targets.minReps, targets.maxReps, targets.weightKg, targets.durationSec, targets.distanceM),
+                PlannedSetDraft(set.kind, targets.reps, targets.weightKg, targets.durationSec, targets.distanceM),
                 measurementType,
             ) is DomainResult.Failure
         }
@@ -142,54 +96,6 @@ class Workout private constructor(
                 replaceExecution(linked.copy(actualExerciseId = exerciseId))
             }
         }
-        return Success(Unit)
-    }
-
-    fun createSuperset(exerciseIds: List<UUID>): DomainResult<UUID> {
-        if (startedAt != null) {
-            return fail("plan.frozen", "Plan is frozen after workout start")
-        }
-        val id = UUID.randomUUID()
-        return when (val result = plan.changeSuperset(id, exerciseIds, true)) {
-            is DomainResult.Failure -> result
-            is Success -> {
-                plan = result.value; Success(id)
-            }
-        }
-    }
-
-    fun updateSuperset(id: UUID, exerciseIds: List<UUID>): DomainResult<Unit> {
-        if (startedAt != null) {
-            return fail("plan.frozen", "Plan is frozen after workout start")
-        }
-        return when (val result = plan.changeSuperset(id, exerciseIds, false)) {
-            is DomainResult.Failure -> result
-            is Success -> {
-                plan = result.value; Success(Unit)
-            }
-        }
-    }
-
-    fun removeSuperset(id: UUID): DomainResult<Unit> {
-        if (startedAt != null) {
-            return fail("plan.frozen", "Plan is frozen after workout start")
-        }
-        return when (val result = plan.removeSuperset(id)) {
-            is DomainResult.Failure -> result
-            is Success -> {
-                plan = result.value; Success(Unit)
-            }
-        }
-    }
-
-    fun start(at: Instant): DomainResult<Unit> {
-        if (startedAt != null) {
-            return fail("already.started", "Workout has already started")
-        }
-        val normalized = normalize(at) ?: return fail("time.invalid", "Time is outside supported range")
-        if (skippedAt != null) return fail("not_running", "Skipped workout cannot start")
-        startedAt = normalized
-        raise(WorkoutStatusChanged(userId, programId, id, WorkoutStatus.SCHEDULED, WorkoutStatus.IN_PROGRESS, normalized))
         return Success(Unit)
     }
 
@@ -237,7 +143,6 @@ class Workout private constructor(
     }
 
     fun updateExecutionNotes(executionId: UUID, notes: String?): DomainResult<Unit> {
-        if (startedAt == null) return fail("not.started", "Workout has not started")
         return execution.updateExecutionNotes(executionId, notes)
     }
 
@@ -270,9 +175,6 @@ class Workout private constructor(
     }
 
     fun updateSet(setId: UUID, values: SetValues, measurementType: MeasurementType): DomainResult<Unit> {
-        if (startedAt == null) {
-            return fail("not.started", "Workout has not started")
-        }
         val execution =
             actual.firstOrNull { parent -> parent.sets.any { it.id == setId } } ?: return missing("set_execution")
         val current = execution.sets.first { it.id == setId }
@@ -460,25 +362,23 @@ class Workout private constructor(
         /** Reconstitutes one persisted aggregate. A corrupt graph is rejected before it can be changed. */
         internal fun restore(
             programId: UUID,
-            skippedAt: Instant?,
             id: UUID,
             userId: String,
             title: String,
-            scheduledDate: LocalDate?,
-            startedAt: Instant?,
+            startedAt: Instant,
             finishedAt: Instant?,
             notes: String?,
             plannedExercises: List<PlannedExercise>,
             exerciseExecutions: List<ExerciseExecution>,
             supersets: Map<UUID, List<UUID>> = emptyMap(),
-            templateId: UUID? = null,
+            templateId: UUID,
         ): DomainResult<Workout> {
-            val created = create(id, programId, userId, title, scheduledDate, startedAt, titleLimit = LEGACY_TITLE_LIMIT)
-            if (created is DomainResult.Failure) return created
-            val workout = (created as Success).value
-            workout.templateId = templateId
+            if (userId.isBlank()) return fail("user_id.required", "User ID is required")
+            validateTitle(title.trim(), LEGACY_TITLE_LIMIT)?.let { return it }
+            val start = normalize(startedAt) ?: return fail("time.invalid", "Time is outside supported range")
+            val workout = Workout(id, userId, programId, title.trim(), templateId, start)
             val finish = finishedAt?.let(::normalize)
-            if (finishedAt != null && (finish == null || workout.startedAt == null || finish < workout.startedAt)) {
+            if (finishedAt != null && (finish == null || finish < workout.startedAt)) {
                 return fail("time.before_start", "Invalid stored finish time")
             }
             if (plannedExercises.map { it.id }.toSet().size != plannedExercises.size ||
@@ -521,12 +421,11 @@ class Workout private constructor(
                             execution.sets.mapNotNull { it.position }.size
                 }
             ) return fail("stored_graph.invalid", "Invalid stored workout graph")
-            workout.skippedAt = skippedAt
             workout.notes = notes
             workout.finishedAt = finish
             var restoredPlan = WorkoutPlan(plannedExercises.sortedBy { it.position })
             for ((supersetId, exerciseIds) in supersets) {
-                when (val result = restoredPlan.changeSuperset(supersetId, exerciseIds, true)) {
+                when (val result = restoredPlan.addSuperset(supersetId, exerciseIds)) {
                     is DomainResult.Failure -> return fail("stored_graph.invalid", "Invalid stored superset")
                     is Success -> restoredPlan = result.value
                 }
@@ -537,56 +436,9 @@ class Workout private constructor(
         }
 
         fun startFromTemplate(userId: String, programId: UUID, templateId: UUID, title: String, plan: WorkoutPlan, at: Instant): Workout =
-            Workout(UUID.randomUUID(), userId, programId, title, null, at.truncatedTo(ChronoUnit.MILLIS)).also {
-                it.templateId = templateId
+            Workout(UUID.randomUUID(), userId, programId, title, templateId, at.truncatedTo(ChronoUnit.MILLIS)).also {
                 it.plan = plan
             }
-
-        fun schedule(
-            programId: UUID,
-            userId: String,
-            title: String,
-            scheduledDate: LocalDate,
-            id: UUID = UUID.randomUUID(),
-            exercises: List<PlannedExerciseDraft> = emptyList(),
-        ): DomainResult<Workout> =
-            create(id, programId, userId, title, scheduledDate, null, exercises)
-
-        fun startUnplanned(
-            programId: UUID,
-            userId: String,
-            title: String,
-            at: Instant,
-            id: UUID = UUID.randomUUID(),
-            exercises: List<PlannedExerciseDraft> = emptyList(),
-        ): DomainResult<Workout> =
-            create(id, programId, userId, title, at.atZone(java.time.ZoneOffset.UTC).toLocalDate(), at, exercises)
-
-        private fun create(
-            id: UUID,
-            programId: UUID,
-            userId: String,
-            title: String,
-            date: LocalDate?,
-            at: Instant?,
-            exercises: List<PlannedExerciseDraft> = emptyList(),
-            titleLimit: Int = MAX_TITLE_LENGTH,
-        ): DomainResult<Workout> {
-            if (userId.isBlank()) return fail("user_id.required", "User ID is required")
-            val normalizedTitle = title.trim()
-            validateTitle(normalizedTitle, titleLimit)?.let { return it }
-            val start = at?.let(::normalize)
-            if (at != null && start == null) return fail("time.invalid", "Time is outside supported range")
-            if (date == null && start == null) return fail(
-                "date_or_start.required",
-                "Workout needs a scheduled date or a start time"
-            )
-            val plan = when (val result = WorkoutPlan.fromDrafts(exercises)) {
-                is Success -> result.value
-                is DomainResult.Failure -> return result
-            }
-            return Success(Workout(id, userId, programId, normalizedTitle, date, start).also { it.plan = plan })
-        }
 
         private fun normalize(at: Instant): Instant? =
             at.takeIf { !it.isBefore(Instant.EPOCH) }?.truncatedTo(ChronoUnit.MILLIS)

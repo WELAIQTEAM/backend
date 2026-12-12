@@ -8,49 +8,45 @@ import java.math.BigDecimal
 
 /** Target measurements belong to a planned set and are checked against its catalog exercise. */
 class PlannedSetTargets private constructor(
-    val minReps: Int?,
-    val maxReps: Int?,
+    val reps: Int?,
     val weightKg: BigDecimal?,
     val durationSec: Int?,
     val distanceM: BigDecimal?,
 ) : ValueObject() {
-    override fun equalityComponents(): List<Any?> = listOf(minReps, maxReps, weightKg, durationSec, distanceM)
+    override fun equalityComponents(): List<Any?> = listOf(reps, weightKg, durationSec, distanceM)
 
     companion object {
         /** Storage cannot infer the historical catalog measurement type; recheck basic value invariants. */
         internal fun restore(
-            minReps: Int?, maxReps: Int?, weightKg: BigDecimal?, durationSec: Int?, distanceM: BigDecimal?,
+            reps: Int?, weightKg: BigDecimal?, durationSec: Int?, distanceM: BigDecimal?,
         ): DomainResult<PlannedSetTargets> {
-            if (minReps != null && minReps < 0 || maxReps != null && maxReps < 0 ||
-                minReps != null && maxReps != null && minReps > maxReps ||
+            if (reps != null && reps < 0 ||
                 weightKg?.signum() == -1 || durationSec != null && durationSec < 0 || distanceM?.signum() == -1
-            ) return failure("target.negative_or_inverted", "Invalid stored target values")
-            return DomainResult.Success(PlannedSetTargets(minReps, maxReps, weightKg, durationSec, distanceM))
+            ) return failure("target.negative", "Invalid stored target values")
+            return DomainResult.Success(PlannedSetTargets(reps, weightKg, durationSec, distanceM))
         }
 
         fun create(draft: PlannedSetDraft, type: MeasurementType): DomainResult<PlannedSetTargets> {
-            if (draft.minReps != null && draft.minReps < 0 ||
-                draft.maxReps != null && draft.maxReps < 0 ||
-                draft.minReps != null && draft.maxReps != null && draft.minReps > draft.maxReps ||
+            if (draft.reps != null && draft.reps < 0 ||
                 draft.targetWeightKg?.signum() == -1 ||
                 draft.targetDurationSec != null && draft.targetDurationSec < 0 ||
                 draft.targetDistanceM?.signum() == -1
             ) {
                 return failure(
-                    "target.negative_or_inverted",
-                    "Targets must be non-negative and repetition range ordered"
+                    "target.negative",
+                    "Targets must be non-negative"
                 )
             }
 
-            val reps = draft.minReps != null && draft.maxReps != null
+            val hasReps = draft.reps != null
             val weight = draft.targetWeightKg != null
             val duration = draft.targetDurationSec != null
             val distance = draft.targetDistanceM != null
             val valid = when (type) {
-                MeasurementType.REPS -> reps && !duration && !distance
-                MeasurementType.REPS_WEIGHT -> reps && weight && !duration && !distance
-                MeasurementType.DURATION -> duration && !weight && draft.minReps == null && draft.maxReps == null
-                MeasurementType.DISTANCE_DURATION -> distance && duration && !weight && draft.minReps == null && draft.maxReps == null
+                MeasurementType.REPS -> hasReps && !duration && !distance
+                MeasurementType.REPS_WEIGHT -> hasReps && weight && !duration && !distance
+                MeasurementType.DURATION -> duration && !weight && draft.reps == null
+                MeasurementType.DISTANCE_DURATION -> distance && duration && !weight && draft.reps == null
             }
             if (!valid) {
                 return failure("target.measurement_type", "Targets do not match exercise measurement type")
@@ -58,8 +54,7 @@ class PlannedSetTargets private constructor(
 
             return DomainResult.Success(
                 PlannedSetTargets(
-                    minReps = draft.minReps,
-                    maxReps = draft.maxReps,
+                    reps = draft.reps,
                     weightKg = draft.targetWeightKg,
                     durationSec = draft.targetDurationSec,
                     distanceM = draft.targetDistanceM,

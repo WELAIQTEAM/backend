@@ -114,9 +114,9 @@ class WorkoutPlan internal constructor(
         return DomainResult.Success(WorkoutPlan(reordered, groups))
     }
 
-    internal fun changeSuperset(id: UUID, exerciseIds: List<UUID>, creating: Boolean): DomainResult<WorkoutPlan> {
-        if (creating && supersets.any { it.id == id } || !creating && supersets.none { it.id == id }) {
-            return DomainResult.failure("workout.superset.missing", "Superset already exists or was not found")
+    internal fun addSuperset(id: UUID, exerciseIds: List<UUID>): DomainResult<WorkoutPlan> {
+        if (supersets.any { it.id == id }) {
+            return DomainResult.failure("workout.superset.already_exists", "Superset already exists")
         }
         if (exerciseIds.distinct().size != exerciseIds.size) return DomainResult.failure(
             "workout.superset.duplicate",
@@ -126,7 +126,7 @@ class WorkoutPlan internal constructor(
             exercises.firstOrNull { it.id == exerciseId }
                 ?: return DomainResult.failure("workout.superset.exercise_missing", "Planned exercise was not found")
         }
-        if (supersets.filter { it.id != id }.any { group -> group.exercises.any { it.id in exerciseIds } }) {
+        if (supersets.any { group -> group.exercises.any { it.id in exerciseIds } }) {
             return DomainResult.failure(
                 "workout.superset.exercise_used",
                 "Exercise already belongs to another superset"
@@ -144,15 +144,7 @@ class WorkoutPlan internal constructor(
             is DomainResult.Success -> DomainResult.Success(
                 WorkoutPlan(
                     exercises,
-                    supersets.filter { it.id != id } + result.value))
+                    supersets + result.value))
         }
-    }
-
-    internal fun removeSuperset(id: UUID): DomainResult<WorkoutPlan> {
-        if (supersets.none { it.id == id }) return DomainResult.failure(
-            "workout.superset.missing",
-            "Superset was not found"
-        )
-        return DomainResult.Success(WorkoutPlan(exercises, supersets.filter { it.id != id }))
     }
 }

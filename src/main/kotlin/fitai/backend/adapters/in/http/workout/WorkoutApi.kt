@@ -28,17 +28,13 @@ interface WorkoutApi {
     @GetMapping
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
-        @Parameter(description = "Filter by one or more statuses: scheduled, in_progress, finished, skipped. Repeat the parameter for multiple statuses; omit for all.", example = "scheduled")
+        @Parameter(description = "Filter by one or more statuses: in_progress, finished. Repeat the parameter for multiple statuses; omit for all.", example = "in_progress")
         @RequestParam(name = "status", required = false) status: List<String>?,
         @RequestParam(name = "limit", defaultValue = "50") limit: Int,
         @RequestParam(name = "offset", defaultValue = "0") offset: Int,
         @RequestParam(name = "program_id", required = false) programId: UUID?,
-        @Parameter(description = "Order by scheduled date, with undated workouts last", schema = Schema(allowableValues = ["scheduledAt:asc", "scheduledAt:desc"]))
-        @RequestParam(name = "sort", defaultValue = "scheduledAt:asc") sort: String,
-        @Parameter(description = "Earliest scheduled date, inclusive", schema = Schema(type = "string", format = "date"))
-        @RequestParam(name = "scheduled_from", required = false) scheduledFrom: String?,
-        @Parameter(description = "Latest scheduled date, inclusive", schema = Schema(type = "string", format = "date"))
-        @RequestParam(name = "scheduled_to", required = false) scheduledTo: String?,
+        @Parameter(description = "Order by start time", schema = Schema(allowableValues = ["startedAt:asc", "startedAt:desc"]))
+        @RequestParam(name = "sort", defaultValue = "startedAt:desc") sort: String,
     ): ResponseEntity<*>
 
     @Operation(summary = "Start a workout from a template", description = "Optional replacements, exercise_order, dissolve_superset_ids and detach_template_exercise_ids apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
@@ -66,12 +62,6 @@ interface WorkoutApi {
     @GetMapping("/{workoutId}")
     fun get(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<*>
 
-    @Operation(summary = "Update workout metadata")
-    @PutMapping("/{workoutId}")
-    fun updateMetadata(
-        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
-        @RequestBody body: UpdateWorkoutRequest,
-    ): ResponseEntity<WorkoutResponse>
 
     @Operation(summary = "Discard a workout in any status", description = "Removes the session, its results and progress. The template remains available.")
     @ApiResponses(value = [
@@ -82,18 +72,12 @@ interface WorkoutApi {
     @DeleteMapping("/{workoutId}")
     fun delete(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID): ResponseEntity<*>
 
-    @Operation(summary = "Replace the workout plan")
-    @PutMapping("/{workoutId}/plan")
-    fun replacePlan(
-        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID,
-        @RequestBody body: ReplaceWorkoutPlanRequest,
-    ): ResponseEntity<WorkoutResponse>
 
-    @Operation(summary = "Change rest for a planned exercise", description = "Available before and during a workout, including for any superset member. Zero disables rest.")
+    @Operation(summary = "Change rest for a planned exercise", description = "Available during a workout, including for any superset member. Zero disables rest.")
     @PutMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/rest")
     fun changePlannedExerciseRest(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: UpdateExerciseRestRequest): ResponseEntity<WorkoutResponse>
 
-    @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together, but can be reordered within the superset. Available before and during a workout.")
+    @Operation(summary = "Reorder planned exercises without changing their identities", description = "Provide every planned exercise ID exactly once in the desired order. Superset exercises must remain together, but can be reordered within the superset. Available during a workout.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Workout with reordered exercises", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
         ApiResponse(responseCode = "404", description = "Workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
@@ -102,18 +86,6 @@ interface WorkoutApi {
     ])
     @PutMapping("/{workoutId}/exercise-order")
     fun reorderExercises(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: ReorderWorkoutExercisesRequest): ResponseEntity<WorkoutResponse>
-
-    @Operation(summary = "Create a planned superset before the workout starts")
-    @PostMapping("/{workoutId}/supersets")
-    fun createSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @RequestBody body: SupersetRequest): ResponseEntity<WorkoutResponse>
-
-    @Operation(summary = "Replace the exercises in a planned superset")
-    @PutMapping("/{workoutId}/supersets/{supersetId}")
-    fun updateSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable supersetId: UUID, @RequestBody body: SupersetRequest): ResponseEntity<WorkoutResponse>
-
-    @Operation(summary = "Dissolve a planned superset and keep its exercises")
-    @DeleteMapping("/{workoutId}/supersets/{supersetId}")
-    fun removeSuperset(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable supersetId: UUID): ResponseEntity<WorkoutResponse>
 
     @Operation(summary = "Add an exercise to an in-progress workout")
     @PostMapping("/{workoutId}/planned-exercises")
@@ -128,7 +100,7 @@ interface WorkoutApi {
     @DeleteMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
     fun removePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID): ResponseEntity<Void>
 
-    @Operation(summary = "Replace a planned exercise", description = "Available before or during a workout when the exercise has no recorded sets. Existing planned targets must match the replacement exercise's measurement type.")
+    @Operation(summary = "Replace a planned exercise", description = "Available during a workout when the exercise has no recorded sets. Existing planned targets must match the replacement exercise's measurement type.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Updated workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
         ApiResponse(responseCode = "404", description = "Workout or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),

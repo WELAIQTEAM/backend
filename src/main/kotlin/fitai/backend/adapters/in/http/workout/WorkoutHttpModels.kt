@@ -2,25 +2,22 @@ package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.core.application.queries.workout.CompletionPreviewDetail
 import fitai.backend.core.application.queries.workout.WorkoutDetail
-import fitai.backend.core.application.queries.workout.WorkoutSummary
 import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
-import java.time.LocalDate
 import java.util.*
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutSummaryResponse(
+    val templateId: UUID,
     val programId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
     val title: String,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
-    val scheduledDate: LocalDate?,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
-    val startedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+    val startedAtMs: Long,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
     val finishedAtMs: Long?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true)
@@ -36,8 +33,6 @@ data class PlannedSetResponse(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val setKind: String,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val minReps: Int?,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val maxReps: Int?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetWeightKg: BigDecimal?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDurationSec: Int?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val targetDistanceM: BigDecimal?,
@@ -83,12 +78,11 @@ data class ExerciseExecutionResponse(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutResponse(
-    val templateId: UUID?,
+    val templateId: UUID,
     val programId: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val title: String,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val scheduledDate: LocalDate?,
-    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val startedAtMs: Long?,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val startedAtMs: Long,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val finishedAtMs: Long?,
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String?,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val status: String,
@@ -111,15 +105,14 @@ data class CompletionPreviewResponse(
 )
 
 internal fun WorkoutDetail.toListHttp(): WorkoutSummaryResponse = WorkoutSummaryResponse(
-    summary.programId, summary.id, summary.title, summary.scheduledDate, summary.startedAt?.toEpochMilli(),
+    summary.templateId, summary.programId, summary.id, summary.title, summary.startedAt.toEpochMilli(),
     summary.finishedAt?.toEpochMilli(), summary.notes, summary.status, exercises,
 )
 
 internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
     summary.templateId, summary.programId, summary.id,
     summary.title,
-    summary.scheduledDate,
-    summary.startedAt?.toEpochMilli(),
+    summary.startedAt.toEpochMilli(),
     summary.finishedAt?.toEpochMilli(),
     summary.notes,
     summary.status,
@@ -128,9 +121,7 @@ internal fun WorkoutDetail.toHttp(): WorkoutResponse = WorkoutResponse(
             exercise.id, exercise.exerciseId, exercise.position, exercise.notes,
             exercise.sets.map { set ->
                 PlannedSetResponse(
-                    set.id, set.position, set.kind, set.minReps.takeIf { summary.templateId == null },
-                    set.maxReps.takeIf { summary.templateId == null },
-                    set.targetWeightKg, set.targetDurationSec, set.targetDistanceM, set.minReps.takeIf { summary.templateId != null },
+                    set.id, set.position, set.kind, set.targetWeightKg, set.targetDurationSec, set.targetDistanceM, set.reps,
                 )
             },
             exercise.supersetId, exercise.restSeconds,

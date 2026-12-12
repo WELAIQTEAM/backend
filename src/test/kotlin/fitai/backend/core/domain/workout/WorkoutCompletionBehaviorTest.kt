@@ -7,19 +7,16 @@ import fitai.backend.shared.domain.getOrThrow
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 class WorkoutCompletionBehaviorTest {
     @Test
     fun `finish with no performed sets requires confirmation and skips planned exercises`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         val exerciseId = UUID.randomUUID()
-        workout.replacePlan(List(2) {
-            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(minReps = 10, maxReps = 10)))
-        }).getOrThrow()
-        workout.start(start).getOrThrow()
+        val workout = startedWorkout(List(2) {
+            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = listOf(PlannedSetDraft(reps = 10)))
+        }, at = start)
         val ids = workout.plannedExercises.map { it.id }
         workout.selectExercise(exerciseId, ids.first()).getOrThrow()
         val preview = workout.completionPreview()
@@ -35,7 +32,7 @@ class WorkoutCompletionBehaviorTest {
     @Test
     fun `finish empty unplanned workout without confirmation`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", start).getOrThrow()
+        val workout = startedWorkout(at = start)
         workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
         assertEquals(WorkoutStatus.FINISHED, workout.status)
         assertTrue(workout.exerciseExecutions.isEmpty())
@@ -44,9 +41,7 @@ class WorkoutCompletionBehaviorTest {
     @Test
     fun `finish when all planned exercises were already skipped`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
-        workout.replacePlan(listOf(PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS))).getOrThrow()
-        workout.start(start).getOrThrow()
+        val workout = startedWorkout(listOf(PlannedExerciseDraft(UUID.randomUUID(), MeasurementType.REPS)), at = start)
         workout.skipExercise(workout.plannedExercises.single().id).getOrThrow()
         workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
         assertEquals(WorkoutStatus.FINISHED, workout.status)
@@ -56,15 +51,13 @@ class WorkoutCompletionBehaviorTest {
     @Test
     fun `completion confirms and skips unresolved sets of replacement and unperformed exercises`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
         val original = UUID.randomUUID()
         val replacement = UUID.randomUUID()
-        workout.replacePlan(List(2) {
-            PlannedExerciseDraft(original, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(minReps = 10, maxReps = 10) })
-        }).getOrThrow()
+        val workout = startedWorkout(List(2) {
+            PlannedExerciseDraft(original, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(reps = 10) })
+        }, at = start)
         val first = workout.plannedExercises[0]
         val second = workout.plannedExercises[1]
-        workout.start(start).getOrThrow()
         val setId = workout.recordPlannedExerciseSet(first.id, replacement,
             SetValues(SetOutcome.PERFORMED, first.sets[0].id, reps = 10), MeasurementType.REPS).getOrThrow()
         val preview = workout.completionPreview()
@@ -84,11 +77,9 @@ class WorkoutCompletionBehaviorTest {
     fun `completion rejects stale skips without mutation then records confirmed skips`() {
         val exerciseId = UUID.randomUUID()
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.schedule(UUID.randomUUID(), "user", "Workout", LocalDate.of(2025, 1, 1)).getOrThrow()
-        workout.replacePlan(List(2) {
-            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(minReps = 10, maxReps = 10) })
-        }).getOrThrow()
-        workout.start(start).getOrThrow()
+        val workout = startedWorkout(List(2) {
+            PlannedExerciseDraft(exerciseId, MeasurementType.REPS, sets = List(2) { PlannedSetDraft(reps = 10) })
+        }, at = start)
         val first = workout.plannedExercises[0]
         val second = workout.plannedExercises[1]
         val performedId = workout.recordPlannedExerciseSet(first.id, null,

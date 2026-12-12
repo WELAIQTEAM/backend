@@ -40,7 +40,8 @@ class ProgressApiIntegrationTest {
 
     private fun workout(): UUID {
         val id = UUID.randomUUID()
-        jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date) values (?, ?, ?, 'Workout', current_date)", id, user, program)
+        jdbc.update("insert into workout_templates(id, program_id, title, exercises) values (?, ?, 'Workout', '[]') on conflict do nothing", program, program)
+        jdbc.update("insert into workouts(id, user_id, program_id, template_id, title, started_at) values (?, ?, ?, ?, 'Workout', now())", id, user, program, program)
         return id
     }
 

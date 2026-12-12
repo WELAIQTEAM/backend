@@ -1,12 +1,12 @@
 package fitai.backend.core.domain.progress
 
+import fitai.backend.core.domain.workout.startedWorkout
 import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.core.domain.model.progress.ProgressMetric
 import fitai.backend.core.domain.model.progress.WorkoutProgressCalculator
 import fitai.backend.core.domain.model.workout.SetKind
 import fitai.backend.core.domain.model.workout.SetOutcome
 import fitai.backend.core.domain.model.workout.SetValues
-import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.shared.domain.getOrThrow
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -19,7 +19,7 @@ class WorkoutProgressCalculatorTest {
 
     @Test
     fun `groups repeated exercise executions, includes warmups and excludes zero metrics`() {
-        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", startedAt).getOrThrow()
+        val workout = startedWorkout(at = startedAt)
         val exercise = UUID.randomUUID()
         val first = workout.selectExercise(exercise).getOrThrow()
         workout.recordSet(first, SetValues(SetOutcome.PERFORMED, kind = SetKind.WARMUP,
@@ -46,7 +46,7 @@ class WorkoutProgressCalculatorTest {
 
     @Test
     fun `selects appropriate metrics for duration distance and reps`() {
-        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", startedAt).getOrThrow()
+        val workout = startedWorkout(at = startedAt)
         val duration = UUID.randomUUID()
         val distance = UUID.randomUUID()
         val reps = UUID.randomUUID()
@@ -72,7 +72,7 @@ class WorkoutProgressCalculatorTest {
 
     @Test
     fun `rejects unfinished workout and missing exercise type`() {
-        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", startedAt).getOrThrow()
+        val workout = startedWorkout(at = startedAt)
         val exercise = UUID.randomUUID()
         val execution = workout.selectExercise(exercise).getOrThrow()
         workout.recordSet(execution, SetValues(SetOutcome.PERFORMED, reps = 1), MeasurementType.REPS).getOrThrow()

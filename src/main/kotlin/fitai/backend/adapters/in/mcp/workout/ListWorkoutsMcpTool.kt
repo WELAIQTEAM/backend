@@ -19,7 +19,7 @@ class ListWorkoutsMcpTool(
     fun listWorkouts(
         @McpToolParam(description = "Filter by program UUID", required = false) programId: String?,
         @McpToolParam(
-            description = "Filter by status: scheduled, in_progress, finished, or skipped; omit for all",
+            description = "Filter by status: in_progress or finished; omit for all",
             required = false
         )
         status: String?,
@@ -30,7 +30,7 @@ class ListWorkoutsMcpTool(
             userId = userId,
             programId = programId?.let { parseMcpUuid(it, "program_id") },
             status = status?.let { listOf(it) },
-            sort = "scheduledAt:desc",
+            sort = "startedAt:desc",
             limit = limit.coerceIn(1, 100)
         )
         return listWorkouts.handle(query).fold(

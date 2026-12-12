@@ -25,10 +25,10 @@ class ListWorkoutsQueryHandlerTest {
     @Test
     fun `valid query forwards all filters and returns success`() {
         val programId = UUID.randomUUID()
-        val result = handler.handle(ListWorkoutsQuery("user", listOf("scheduled", "in_progress"), limit = 10, offset = 2, programId = programId))
+        val result = handler.handle(ListWorkoutsQuery("user", listOf("finished", "in_progress"), limit = 10, offset = 2, programId = programId))
 
         assertEquals(DomainResult.success(emptyList<Any>()), result)
-        verify(repository).list("user", listOf("scheduled", "in_progress"), limit = 10, offset = 2, programId = programId)
+        verify(repository).list("user", listOf("finished", "in_progress"), limit = 10, offset = 2, programId = programId)
     }
 
     @Test
@@ -37,7 +37,7 @@ class ListWorkoutsQueryHandlerTest {
         val actualId = UUID.randomUUID()
         val muscle = ExerciseMuscleView(1, "primary", BigDecimal("100"))
         fun exercise(id: UUID) = ExerciseDetailView(id, "Exercise", 1, "reps", null, null, null, null, null, null, listOf(muscle))
-        val summary = WorkoutSummary(UUID.randomUUID(), "Workout", null, null, null, null, UUID.randomUUID())
+        val summary = WorkoutSummary(UUID.randomUUID(), "Workout", java.time.Instant.EPOCH, null, null, UUID.randomUUID(), UUID.randomUUID())
         val workout = WorkoutDetail(summary,
             listOf(PlannedExerciseDetail(UUID.randomUUID(), plannedId, 0, null, emptyList())),
             listOf(ExerciseExecutionDetail(UUID.randomUUID(), null, actualId, "performed", 0, null, emptyList())))

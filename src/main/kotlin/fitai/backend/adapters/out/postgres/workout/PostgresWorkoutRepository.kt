@@ -32,7 +32,7 @@ class PostgresWorkoutRepository(
 
     @Transactional(propagation = Propagation.MANDATORY)
     override fun findInProgress(userId: String): Workout? =
-        workoutJpaRepository.findFirstByUserIdAndStartedAtIsNotNullAndFinishedAtIsNullOrderByStartedAt(userId)?.toDomain()
+        workoutJpaRepository.findFirstByUserIdAndFinishedAtIsNullOrderByStartedAt(userId)?.toDomain()
 
     /** The application transaction keeps the lock through the domain operation and save. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -42,7 +42,7 @@ class PostgresWorkoutRepository(
     @Transactional(propagation = Propagation.MANDATORY)
     override fun save(workout: Workout) {
         val row = em.find(WorkoutJpaEntity::class.java, workout.id, LockModeType.PESSIMISTIC_WRITE)
-            ?: WorkoutJpaEntity(workout.id, workout.programId, workout.skippedAt, workout.userId, workout.title, workout.scheduledDate,
+            ?: WorkoutJpaEntity(workout.id, workout.programId, workout.templateId, workout.userId, workout.title,
                 workout.startedAt, workout.finishedAt, workout.notes).also(em::persist)
         require(row.userId == workout.userId) { "Workout belongs to another user" }
         row.updateFrom(workout, em)

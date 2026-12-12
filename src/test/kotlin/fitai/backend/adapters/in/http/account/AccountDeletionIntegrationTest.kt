@@ -76,7 +76,8 @@ class AccountDeletionIntegrationTest {
             val programId = UUID.randomUUID()
             jdbc.update("insert into training_programs(id, user_id, title, start_date, duration_weeks) values (?, ?, 'Plan', current_date, 1)", programId, id)
             jdbc.update("insert into training_program_phases values (?, 0, 'Phase', 1)", programId)
-            jdbc.update("insert into workouts(id, user_id, program_id, title, scheduled_date) values (?, ?, ?, 'Workout', current_date)", UUID.randomUUID(), id, programId)
+            jdbc.update("insert into workout_templates(id, program_id, title, exercises) values (?, ?, 'Workout', '[]')", programId, programId)
+            jdbc.update("insert into workouts(id, user_id, program_id, template_id, title, started_at) values (?, ?, ?, ?, 'Workout', now())", UUID.randomUUID(), id, programId, programId)
             jdbc.update("insert into agent_activity values (?, 'client', now(), now())", id)
         }
         val request = delete("/api/v1/me")

@@ -9,6 +9,7 @@ import java.util.*
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class WorkoutHistoryResponse(
     val programId: UUID,
+    val templateId: UUID,
     val id: UUID,
     val title: String,
     val startedAtMs: Long,
@@ -43,9 +44,10 @@ internal fun WorkoutDetail.toHistoryResponse(): WorkoutHistoryResponse {
     val catalog = exercises.associateBy { it.id }
     return WorkoutHistoryResponse(
         programId = summary.programId,
+        templateId = summary.templateId,
         id = summary.id,
         title = summary.title,
-        startedAtMs = requireNotNull(summary.startedAt).toEpochMilli(),
+        startedAtMs = summary.startedAt.toEpochMilli(),
         finishedAtMs = requireNotNull(summary.finishedAt).toEpochMilli(),
         exercises = executions.map { execution ->
             val exerciseId = execution.actualExerciseId

@@ -17,7 +17,6 @@ import jakarta.persistence.OneToMany
 import jakarta.persistence.Table
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 @Entity
@@ -25,17 +24,15 @@ import java.util.UUID
 class WorkoutJpaEntity(
     @field:Id @field:Column(name = "id", nullable = false) var id: UUID,
     @field:Column(name = "program_id", nullable = false) var programId: UUID,
-    @field:Column(name = "skipped_at") var skippedAt: Instant?,
+    @field:Column(name = "template_id", nullable = false) var templateId: UUID,
     @field:Column(name = "user_id", length = 255, nullable = false) var userId: String,
     @field:Column(name = "title", length = 200, nullable = false) var title: String,
-    @field:Column(name = "scheduled_date") var scheduledDate: LocalDate?,
-    @field:Column(name = "started_at") var startedAt: Instant?,
+    @field:Column(name = "started_at", nullable = false) var startedAt: Instant,
     @field:Column(name = "finished_at") var finishedAt: Instant?,
     @field:Column(name = "notes", columnDefinition = "text") var notes: String?,
 ) {
-    @field:Column(name = "template_id") var templateId: UUID? = null
 
-    protected constructor() : this(UUID(0, 0), UUID(0, 0), null, "", "", null, null, null, null)
+    protected constructor() : this(UUID(0, 0), UUID(0, 0), UUID(0, 0), "", "", Instant.EPOCH, null, null)
 
     @field:OneToMany(mappedBy = "workout", cascade = [CascadeType.ALL], orphanRemoval = true)
     var plannedExercises: MutableList<PlannedExerciseJpaEntity> = mutableListOf()
@@ -49,7 +46,6 @@ class WorkoutJpaEntity(
     fun updateFrom(domain: Workout, em: EntityManager) {
         templateId = domain.templateId
         title = domain.title
-        scheduledDate = domain.scheduledDate
         startedAt = domain.startedAt
         finishedAt = domain.finishedAt
         notes = domain.notes
@@ -154,8 +150,7 @@ class PlannedSetJpaEntity(@field:Id @field:Column(name = "id", nullable = false)
 
     @field:Column(name = "position", nullable = false) var position: Int = 0
     @field:Column(name = "set_kind", length = 32, nullable = false) lateinit var kind: String
-    @field:Column(name = "min_reps") var minReps: Int? = null
-    @field:Column(name = "max_reps") var maxReps: Int? = null
+    @field:Column(name = "reps") var reps: Int? = null
     @field:Column(name = "target_weight_kg", precision = 8, scale = 2) var targetWeightKg: BigDecimal? = null
     @field:Column(name = "target_duration_sec") var targetDurationSec: Int? = null
     @field:Column(name = "target_distance_m", precision = 10, scale = 2) var targetDistanceM: BigDecimal? = null
@@ -163,8 +158,7 @@ class PlannedSetJpaEntity(@field:Id @field:Column(name = "id", nullable = false)
     fun updateFrom(source: PlannedSet) {
         position = source.position
         kind = source.kind.toWire()
-        minReps = source.targets.minReps
-        maxReps = source.targets.maxReps
+        reps = source.targets.reps
         targetWeightKg = source.targets.weightKg
         targetDurationSec = source.targets.durationSec
         targetDistanceM = source.targets.distanceM

@@ -3,36 +3,26 @@ package fitai.backend.core.application.queries.workout
 import fitai.backend.core.application.queries.catalog.ExerciseDetailView
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
 import java.util.UUID
 
 /** Read projections do not reconstruct the Workout aggregate. */
 data class WorkoutSummary(
     val id: UUID,
     val title: String,
-    val scheduledDate: LocalDate?,
-    val startedAt: Instant?,
+    val startedAt: Instant,
     val finishedAt: Instant?,
     val notes: String?,
     val programId: UUID,
-    val skippedAt: Instant? = null,
-    val templateId: UUID? = null,
+    val templateId: UUID,
 ) {
-    val status: String
-        get() = when {
-            skippedAt != null -> "skipped"
-            finishedAt != null -> "finished"
-            startedAt != null -> "in_progress"
-            else -> "scheduled"
-        }
+    val status: String get() = if (finishedAt == null) "in_progress" else "finished"
 }
 
 data class PlannedSetDetail(
     val id: UUID,
     val position: Int,
     val kind: String,
-    val minReps: Int?,
-    val maxReps: Int?,
+    val reps: Int?,
     val targetWeightKg: BigDecimal?,
     val targetDurationSec: Int?,
     val targetDistanceM: BigDecimal?,

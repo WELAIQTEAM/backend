@@ -20,12 +20,12 @@ import fitai.backend.shared.domain.getOrThrow
 import java.util.Locale
 
 internal fun WorkoutJpaEntity.toSummary() = WorkoutSummary(
-    id, title, scheduledDate, startedAt, finishedAt, notes, programId, skippedAt, templateId,
+    id, title, startedAt, finishedAt, notes, programId, templateId,
 )
 
 internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
-    programId, skippedAt,
-    id, userId, title, scheduledDate, startedAt, finishedAt, notes,
+    programId,
+    id, userId, title, startedAt, finishedAt, notes,
     plannedExercises.sortedBy { it.position }.map { plan ->
         PlannedExercise(
             plan.id, plan.exerciseId, plan.position, plan.notes,
@@ -33,7 +33,7 @@ internal fun WorkoutJpaEntity.toDomain(): Workout = Workout.restore(
                 PlannedSet(
                     set.id, plan.id, set.position, SetKind.valueOf(set.kind.uppercase(Locale.ROOT)),
                     PlannedSetTargets.restore(
-                        set.minReps, set.maxReps, set.targetWeightKg,
+                        set.reps, set.targetWeightKg,
                         set.targetDurationSec, set.targetDistanceM,
                     ).getOrThrow(),
                 )
@@ -74,7 +74,7 @@ internal fun WorkoutJpaEntity.toDetail() = WorkoutDetail(
             plan.id, plan.exerciseId, plan.position, plan.notes,
             plan.sets.sortedBy { it.position }.map { set ->
                 PlannedSetDetail(
-                    set.id, set.position, set.kind, set.minReps, set.maxReps,
+                    set.id, set.position, set.kind, set.reps,
                     set.targetWeightKg, set.targetDurationSec, set.targetDistanceM,
                 )
             },

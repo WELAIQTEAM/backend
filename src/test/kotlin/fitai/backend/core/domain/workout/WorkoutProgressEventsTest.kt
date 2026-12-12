@@ -3,7 +3,6 @@ package fitai.backend.core.domain.workout
 import fitai.backend.core.domain.model.exercise.MeasurementType
 import fitai.backend.core.domain.model.workout.SetOutcome
 import fitai.backend.core.domain.model.workout.SetValues
-import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.core.domain.model.workout.events.WorkoutCompleted
 import fitai.backend.core.domain.model.workout.events.WorkoutResultsChanged
 import fitai.backend.shared.domain.getOrThrow
@@ -16,7 +15,7 @@ class WorkoutProgressEventsTest {
     @Test
     fun `completion and subsequent correction emit events only on success`() {
         val start = Instant.parse("2025-01-01T10:00:00Z")
-        val workout = Workout.startUnplanned(UUID.randomUUID(), "user", "Workout", start).getOrThrow()
+        val workout = startedWorkout(at = start)
         val executionId = workout.selectExercise(UUID.randomUUID()).getOrThrow()
         val setId = workout.recordSet(executionId, SetValues(SetOutcome.PERFORMED, reps = 10), MeasurementType.REPS).getOrThrow()
         assertTrue(workout.domainEvents.isEmpty())

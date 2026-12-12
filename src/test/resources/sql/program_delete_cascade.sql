@@ -17,8 +17,8 @@ BEGIN
         INSERT INTO training_programs(id, user_id, title, duration_weeks) VALUES (program, owner_id, 'Program', 1);
         INSERT INTO training_program_phases VALUES (program, 0, 'Phase', 1);
         INSERT INTO workout_templates(id, program_id, title, exercises) VALUES (program, program, 'Template', '[]');
-        INSERT INTO workouts(id, user_id, program_id, template_id, title, scheduled_date, started_at, finished_at)
-            VALUES (program, owner_id, program, program, 'Workout', current_date, now(), now());
+        INSERT INTO workouts(id, user_id, program_id, template_id, title, started_at, finished_at)
+            VALUES (program, owner_id, program, program, 'Workout', now(), now());
         INSERT INTO planned_supersets VALUES (program, program);
         INSERT INTO planned_exercises(id, workout_id, exercise_id, position, superset_id)
             VALUES (program, program, exercise, 0, program);

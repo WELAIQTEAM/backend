@@ -56,7 +56,7 @@ data class WorkoutProgress(
 object WorkoutProgressCalculator {
     fun calculate(workout: Workout, measurementTypes: Map<UUID, MeasurementType>): WorkoutProgress {
         requireNotNull(workout.finishedAt) { "Progress requires a completed workout" }
-        val startedAt = requireNotNull(workout.startedAt) { "Completed workout has no start time" }
+        val startedAt = workout.startedAt
         val sets = workout.exerciseExecutions
             .filter { it.outcome == ExerciseOutcome.PERFORMED }
             .flatMap { execution ->
