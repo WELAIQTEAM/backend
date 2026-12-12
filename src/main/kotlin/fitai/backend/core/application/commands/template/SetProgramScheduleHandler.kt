@@ -1,7 +1,6 @@
 package fitai.backend.core.application.commands.template
 
 import fitai.backend.core.domain.model.program.*
-import fitai.backend.core.domain.model.program.ProgramSchedule
 import fitai.backend.core.ports.program.ProgramRepository
 import fitai.backend.core.ports.template.TemplateRepository
 import fitai.backend.shared.domain.*
@@ -13,7 +12,8 @@ import java.util.UUID
 data class SetProgramScheduleCommand(
     val userId: String,
     val programId: UUID,
-    val schedule: ProgramSchedule,
+    val weekdays: List<Int>,
+    val templateIds: List<UUID>,
     val activateWhenReady: Boolean = false,
 )
 
@@ -27,18 +27,17 @@ class SetProgramScheduleHandler(
     fun handle(command: SetProgramScheduleCommand): DomainResult<ProgramSchedule> {
         programRepository.lockOwner(command.userId)
         val program = programRepository.find(command.userId, command.programId) ?: return missingProgram()
-        val (days, cycle) = command.schedule
         val available = templateRepository.list(program.id).map { it.id }.toSet()
-        if (days.isEmpty() || days.any { it !in 1..7 } || days.distinct().size != days.size ||
-            cycle.isEmpty() || cycle.any { it !in available })
-            return DomainResult.failure("program.schedule.invalid", "Provide distinct weekdays and a cycle of templates from this program")
-        val schedule = ProgramSchedule(days.sorted(), cycle)
-        val configured = program.copy(schedule = schedule)
-        val result = if (command.activateWhenReady) configured.activate(clock.instant()) else DomainResult.success(configured)
-        return result.map { ready ->
-            programRepository.setSchedule(program.id, schedule)
+        return program.configureSchedule(command.weekdays, command.templateIds, available).flatMap { configured ->
+            if (command.activateWhenReady) {
+                configured.finishSetup(clock.instant())
+            } else {
+                DomainResult.success(configured)
+            }
+        }.map { ready ->
+            programRepository.setSchedule(program.id, ready.schedule)
             if (ready.activatedAt != program.activatedAt) programRepository.saveLifecycle(ready)
-            schedule
+            ready.schedule
         }
     }
 }

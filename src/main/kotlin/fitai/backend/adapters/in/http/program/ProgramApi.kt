@@ -66,7 +66,7 @@ interface ProgramApi {
     ): ResponseEntity<*>
 
     @PostMapping("/{programId}/replace")
-    @Operation(summary = "Replace an open program with a prepared draft", responses = [
+    @Operation(summary = "Replace an active program with a prepared draft or another active program", responses = [
         ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = ReplacementResponse::class))]),
         ApiResponse(responseCode = "404", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "409", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),

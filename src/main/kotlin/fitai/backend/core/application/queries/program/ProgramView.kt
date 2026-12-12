@@ -10,15 +10,18 @@ data class ProgramView(val id: UUID, val title: String, val startDate: LocalDate
     val phases: List<ProgramPhase>, val status: ProgramStatus, val currentWeek: Int?, val currentPhase: Int?,
     val counts: WorkoutCounts, val schedule: fitai.backend.core.domain.model.program.ProgramSchedule)
 
-internal fun ProgramRepository.view(program: TrainingProgram, today: LocalDate): ProgramView {
-    val status = program.status()
-    val week = if (status == ProgramStatus.ACTIVE && program.startDate != null) (ChronoUnit.DAYS.between(program.startDate, today) / 7 + 1)
-        .takeIf { it <= program.durationWeeks }?.toInt() else null
+internal fun ProgramRepository.view(program: TrainingProgram, today: LocalDate): ProgramView =
+    program.view(today, counts(program.id))
+
+internal fun TrainingProgram.view(today: LocalDate, counts: WorkoutCounts): ProgramView {
+    val status = status()
+    val week = if (status == ProgramStatus.ACTIVE && startDate != null) (ChronoUnit.DAYS.between(startDate, today) / 7 + 1)
+        .takeIf { it <= durationWeeks }?.toInt() else null
     var endWeek = 0
-    val phase = week?.let { number -> program.phases.indexOfFirst {
+    val phase = week?.let { number -> phases.indexOfFirst {
         endWeek += it.durationWeeks
         number <= endWeek
     } + 1 }
-    return ProgramView(program.id, program.title, program.startDate, program.durationWeeks, program.phases,
-        status, week, phase, counts(program.id), program.schedule)
+    return ProgramView(id, title, startDate, durationWeeks, phases,
+        status, week, phase, counts, schedule)
 }

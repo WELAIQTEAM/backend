@@ -25,12 +25,11 @@ class ReplaceProgramHandler(
             else DomainResult.failure("program.key.conflict", "Key already used for a different replacement")
         }
         val old = programRepository.find(query.userId, query.programId) ?: return missingProgram()
-        val draft = programRepository.find(query.userId, query.replacementProgramId) ?: return missingProgram()
-        if (old.id == draft.id || draft.status() != ProgramStatus.DRAFT)
-            return programConflict("Replacement must be another draft")
+        val target = programRepository.find(query.userId, query.replacementProgramId) ?: return missingProgram()
+        if (old.id == target.id) return programConflict("Choose a different replacement program")
         val at = clock.instant()
         return old.returnToDraft(programRepository.running(old.id)).flatMap { previous ->
-            draft.activate(at).map { activated ->
+            target.activate(at).map { activated ->
                 programRepository.saveLifecycle(previous)
                 programRepository.saveLifecycle(activated)
                 programRepository.recordReplacement(query.userId, query.key, replacement, at)

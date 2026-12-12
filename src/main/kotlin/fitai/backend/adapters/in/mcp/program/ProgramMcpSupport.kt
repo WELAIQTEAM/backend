@@ -1,6 +1,19 @@
 package fitai.backend.adapters.`in`.mcp.program
 
-import fitai.backend.shared.domain.DomainError
+import fitai.backend.adapters.`in`.http.ErrorResponse
+import fitai.backend.shared.domain.DomainResult
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult
+import tools.jackson.databind.json.JsonMapper
 
-internal fun failure(error: DomainError): Nothing =
-    throw IllegalArgumentException("${error.code}: ${error.message} ${error.metadata}".trim())
+private val toolJson = JsonMapper.builder().build()
+
+internal fun <T> DomainResult<T>.toolResult(): CallToolResult {
+    val payload = when (this) {
+        is DomainResult.Success -> value
+        is DomainResult.Failure -> ErrorResponse(error)
+    }
+    return CallToolResult.builder()
+        .isError(this is DomainResult.Failure)
+        .addTextContent(toolJson.writeValueAsString(payload))
+        .build()
+}

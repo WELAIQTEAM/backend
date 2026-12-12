@@ -1,6 +1,5 @@
 package fitai.backend.adapters.`in`.http.template
 
-import fitai.backend.core.domain.model.program.ProgramSchedule
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.web.bind.annotation.*
@@ -40,8 +39,8 @@ class TemplateController(
         return listHandler.handle(query).fold(onSuccess = { ResponseEntity.ok(TemplatePreviewResponse(it.date, it.recommendedTemplateId, it.templates.map { t -> t.toHttp() })) }, onFailure = ::errorResponse)
     }
 
-    override fun schedule(jwt: Jwt, programId: UUID, body: ProgramSchedule): ResponseEntity<*> {
-        val query = SetProgramScheduleCommand(userId = requireNotNull(jwt.subject), programId = programId, schedule = body)
+    override fun schedule(jwt: Jwt, programId: UUID, body: ProgramScheduleRequest): ResponseEntity<*> {
+        val query = SetProgramScheduleCommand(userId = requireNotNull(jwt.subject), programId = programId, weekdays = body.weekdays, templateIds = body.templateIds)
         return scheduleHandler.handle(query).fold(onSuccess = { ResponseEntity.ok(it) }, onFailure = ::errorResponse)
     }
 

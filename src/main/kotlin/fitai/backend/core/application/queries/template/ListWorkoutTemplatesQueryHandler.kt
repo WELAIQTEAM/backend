@@ -21,7 +21,7 @@ class ListWorkoutTemplatesQueryHandler(private val programRepository: ProgramRep
     fun handle(query: ListWorkoutTemplatesQuery): DomainResult<TemplatePreview> {
         val program = programRepository.find(query.userId, query.programId) ?: return missingProgram()
         val date = query.date ?: LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
-        return DomainResult.success(TemplatePreview(date, program.schedule.recommended(program.startDate, program.durationWeeks, date),
+        return DomainResult.success(TemplatePreview(date, program.schedule.recommended(program.startDate, date),
             templateRepository.list(program.id).map(templateRepository::resolve)))
     }
 }

@@ -32,7 +32,7 @@ class WorkoutCommandHandler(
     fun updateMetadata(command: UpdateWorkoutMetadataCommand): DomainResult<Unit> =
         change(command.userId, command.workoutId) {
             val program = programRepository.find(command.userId, it.programId) ?: return@change missingProgram()
-            val check = program.checkDate(command.scheduledDate)
+            val check = program.checkRescheduleDate(command.scheduledDate)
             if (check is DomainResult.Failure) return@change check
             it.changeMetadata(command.title, command.scheduledDate, command.notes)
         }

@@ -10,7 +10,6 @@ import fitai.backend.shared.domain.*
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.ZoneOffset
 import java.util.UUID
 
 data class CreateWorkoutCommand(
@@ -59,8 +58,7 @@ class CreateWorkoutCommandHandler(
             ?: return DomainResult.failure("template.not_found", "Workout template was not found")
         val program = requireNotNull(programRepository.find(command.userId, template.programId))
         val now = clock.instant()
-        val today = now.atZone(ZoneOffset.UTC).toLocalDate()
-        return program.checkStart().flatMap { program.checkDate(today) }.flatMap {
+        return program.checkStart().flatMap {
             workoutRepository.findInProgress(command.userId)?.let { return activeWorkoutFailure(it.id) }
             templateRepository.resolve(template)
                 .customizeStart(

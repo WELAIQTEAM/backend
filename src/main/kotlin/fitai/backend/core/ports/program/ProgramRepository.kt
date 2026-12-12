@@ -9,7 +9,6 @@ interface ProgramRepository {
     /** Serialize lifecycle commands across the user's programs, including activation and workout starts. */
     fun lockOwner(userId: String): Boolean
     fun find(userId: String, id: UUID): TrainingProgram?
-    fun list(userId: String): List<TrainingProgram>
     fun create(program: TrainingProgram)
     fun setStartDateIfAbsent(programId: UUID, date: LocalDate)
     fun setSchedule(programId: UUID, schedule: ProgramSchedule)

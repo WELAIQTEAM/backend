@@ -126,13 +126,22 @@ class ProgramLifecycleIntegrationTest {
             .andExpect(jsonPath("$.current_week").value(2))
         jdbc.update("update training_programs set start_date=? where id=?", today.minusWeeks(2), UUID.fromString(id))
         request(get("/api/v1/programs/$id")).andExpect(jsonPath("$.status").value("active"))
-        request(post("/api/v1/workouts"), """{"template_id":"$template"}""").andExpect(status().isUnprocessableContent)
-            .andExpect(jsonPath("$.code").value("program.date.invalid"))
+        start(template)
+    }
+
+    @Test
+    fun `active program allows a workout before its start date`() {
+        val id = draft()
+        val template = schedule(id)
+        request(post("/api/v1/programs/$id/activate")).andExpect(status().isOk)
+        jdbc.update("update training_programs set start_date=? where id=?", today.plusWeeks(1), UUID.fromString(id))
+
+        start(template)
     }
 
     @Test
     fun `MCP creates a draft schedules a workout and activates it`() {
-        fun call(name: String, arguments: String): tools.jackson.databind.JsonNode {
+        fun call(name: String, arguments: String, expectedError: Boolean = false): tools.jackson.databind.JsonNode {
             val payload = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"$name","arguments":$arguments}}"""
             val response = request(post("/mcp").header("Accept", "application/json, text/event-stream"), payload)
                 .andExpect(status().isOk).andReturn().response.contentAsString
@@ -140,7 +149,7 @@ class ProgramLifecycleIntegrationTest {
             val reply = json.readTree(data)
             org.junit.jupiter.api.Assertions.assertFalse(reply.has("error"), data)
             val result = reply["result"]
-            org.junit.jupiter.api.Assertions.assertFalse(result.path("isError").asBoolean(false), data)
+            org.junit.jupiter.api.Assertions.assertEquals(expectedError, result.path("isError").asBoolean(false), data)
             return json.readTree(result["content"][0]["text"].asText())
         }
         val program = call("create_program", """{"body":{"title":"MCP program","durationWeeks":1}}""")
@@ -154,9 +163,16 @@ class ProgramLifecycleIntegrationTest {
 
         val next = draft()
         val nextTemplate = call("create_workout_template", """{"programId":"$next","body":{"title":"Next session"}}""")["id"].asText()
-        call("set_program_schedule", """{"programId":"$next","weekdays":[1],"templateIds":["$nextTemplate"],"prepareForReplacement":true}""")
+        call("set_program_schedule", """{"programId":"$next","weekdays":[1],"templateIds":["$nextTemplate"]}""")
+        request(get("/api/v1/programs").param("status", "active")).andExpect(jsonPath("$.length()").value(2))
         call("replace_program", """{"programId":"$id","body":{"replacementProgramId":"$next"},"key":"mcp-switch"}""")
-        start(nextTemplate)
+        val stale = call("set_program_schedule", """{"programId":"$id","weekdays":[1],"templateIds":["$template"]}""", expectedError = true)
+        org.junit.jupiter.api.Assertions.assertEquals("program.state.conflict", stale["code"].asString())
+        org.junit.jupiter.api.Assertions.assertTrue(stale["detail"].asString().isNotBlank())
+        org.junit.jupiter.api.Assertions.assertTrue(stale["meta"].isObject)
+        jdbc.update("update training_programs set start_date=? where id=?", today.plusWeeks(1), UUID.fromString(next))
+        val started = call("start_workout", """{"templateId":"$nextTemplate"}""")
+        org.junit.jupiter.api.Assertions.assertTrue(started["id"].asString().isNotBlank())
     }
 
     @Test

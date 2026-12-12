@@ -46,5 +46,5 @@ interface TemplateApi {
     @ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = ProgramSchedule::class))])
     @PutMapping("/schedule")
     fun schedule(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable programId: UUID,
-        @RequestBody body: ProgramSchedule): ResponseEntity<*>
+        @RequestBody body: ProgramScheduleRequest): ResponseEntity<*>
 }

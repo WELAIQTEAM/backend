@@ -11,3 +11,5 @@ data class TemplateResponse(val id: UUID, val programId: UUID, val title: String
 data class TemplatePreviewResponse(val date: LocalDate,
     @get:JsonInclude(JsonInclude.Include.ALWAYS) val recommendedTemplateId: UUID?, val templates: List<TemplateResponse>)
 internal fun WorkoutTemplate.toHttp() = TemplateResponse(id, programId, title, exercises)
+
+data class ProgramScheduleRequest(val weekdays: List<Int> = emptyList(), val templateIds: List<UUID> = emptyList())

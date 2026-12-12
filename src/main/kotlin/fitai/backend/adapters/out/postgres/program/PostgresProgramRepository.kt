@@ -1,7 +1,10 @@
 package fitai.backend.adapters.out.postgres.program
 
 import fitai.backend.core.domain.model.program.*
+import fitai.backend.core.ports.program.ProgramReadRepository
+import fitai.backend.core.ports.program.ProgramWithCounts
 import fitai.backend.core.ports.program.ProgramRepository
+import fitai.backend.shared.domain.getOrThrow
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
@@ -11,28 +14,64 @@ import java.time.LocalDate
 import java.util.UUID
 
 @Repository
-class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapper: tools.jackson.databind.ObjectMapper) : ProgramRepository {
+class PostgresProgramRepository(private val jdbc: JdbcTemplate, private val mapper: tools.jackson.databind.ObjectMapper) : ProgramRepository, ProgramReadRepository {
     override fun lockOwner(userId: String) =
         jdbc.queryForList("select id from users where id = ? for update", String::class.java, userId).isNotEmpty()
 
-    private val select = """
-        select p.*, f.title as phase_title, f.duration_weeks as phase_weeks
-        from training_programs p join training_program_phases f on f.program_id = p.id
-    """.trimIndent()
+    private data class StoredSchedule(val weekdays: List<Int> = emptyList(), val templateIds: List<UUID> = emptyList())
 
-    private fun programs(where: String, vararg parameters: Any): List<TrainingProgram> {
-        val rows = jdbc.query("$select where $where order by p.start_date desc, p.id, f.position",
-            { rs: ResultSet, _: Int ->
-                TrainingProgram(rs.getObject("id", UUID::class.java), rs.getString("user_id"), rs.getString("title"),
-                    rs.getObject("start_date", LocalDate::class.java), rs.getInt("duration_weeks"),
-                    listOf(ProgramPhase(rs.getString("phase_title"), rs.getInt("phase_weeks"))),
-                    rs.getTimestamp("activated_at")?.toInstant(), mapper.readValue(rs.getString("schedule"), ProgramSchedule::class.java))
-            }, *parameters)
-        return rows.groupBy { it.id }.values.map { group -> group.first().copy(phases = group.flatMap { it.phases }) }
+    private fun readProgram(rs: ResultSet): TrainingProgram {
+        val stored = mapper.readValue(rs.getString("schedule"), StoredSchedule::class.java)
+        val schedule = if (stored.weekdays.isEmpty() && stored.templateIds.isEmpty()) ProgramSchedule.empty
+            else ProgramSchedule.create(stored.weekdays, stored.templateIds).getOrThrow()
+        val titles = rs.getArray("titles").array as Array<*>
+        val weeks = rs.getArray("weeks").array as Array<*>
+        return TrainingProgram.restore(
+            id = rs.getObject("id", UUID::class.java),
+            userId = rs.getString("user_id"),
+            title = rs.getString("title"),
+            startDate = rs.getObject("start_date", LocalDate::class.java),
+            durationWeeks = rs.getInt("duration_weeks"),
+            phases = titles.indices.map { ProgramPhase(titles[it] as String, weeks[it] as Int) },
+            activatedAt = rs.getTimestamp("activated_at")?.toInstant(),
+            schedule = schedule,
+            previouslyReplaced = rs.getBoolean("previously_replaced"),
+        )
     }
 
-    override fun find(userId: String, id: UUID) = programs("p.user_id = ? and p.id = ?", userId, id).singleOrNull()
-    override fun list(userId: String) = programs("p.user_id = ?", userId)
+    private val programs = """
+        select p.*, phases.*,
+               exists(select 1 from program_replacements r where r.old_program_id = p.id) as previously_replaced
+        from training_programs p
+        join lateral (
+            select array_agg(f.title order by f.position) as titles,
+                   array_agg(f.duration_weeks order by f.position) as weeks
+            from training_program_phases f where f.program_id = p.id
+        ) phases on phases.titles is not null
+    """.trimIndent()
+
+    override fun find(userId: String, id: UUID) = jdbc.query(
+        "$programs where p.user_id = ? and p.id = ?", { rs, _ -> readProgram(rs) }, userId, id,
+    ).singleOrNull()
+
+    override fun list(userId: String, status: ProgramStatus?): List<ProgramWithCounts> {
+        val filter = when (status) {
+            ProgramStatus.ACTIVE -> "and p.activated_at is not null"
+            ProgramStatus.DRAFT -> "and p.activated_at is null"
+            null -> ""
+        }
+        return jdbc.query("""
+            select program.*, totals.*
+            from ($programs where p.user_id = ? $filter) program
+            cross join lateral (
+                select count(*) as total, count(finished_at) as finished, count(skipped_at) as skipped
+                from workouts where program_id = program.id
+            ) totals
+            order by program.start_date desc, program.id
+        """, { rs, _ ->
+            ProgramWithCounts(readProgram(rs), WorkoutCounts(rs.getInt("total"), rs.getInt("finished"), rs.getInt("skipped")))
+        }, userId)
+    }
 
     override fun create(program: TrainingProgram) {
         jdbc.update("insert into training_programs(id,user_id,title,start_date,duration_weeks) values (?,?,?,?,?)",
