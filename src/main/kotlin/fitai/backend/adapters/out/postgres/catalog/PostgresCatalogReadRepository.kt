@@ -103,12 +103,20 @@ class PostgresCatalogReadRepository(private val jdbc: JdbcTemplate) : CatalogRea
         val exists = jdbc.query("SELECT 1 FROM exercises WHERE id = ?", { rs, _ -> rs.getInt(1) }, id).isNotEmpty()
         if (!exists) return null
         return jdbc.query(
-            """SELECT e.id, e.name, e.measurement_type, a.position
+            """SELECT e.id, e.name, e.measurement_type, a.position, e.category_id, c.name AS category_name,
+                      e.img_url, e.equipment,
+                      (SELECT m.name FROM exercise_muscles em JOIN muscles m ON m.id = em.muscle_id
+                       WHERE em.exercise_id = e.id
+                       ORDER BY (em.profile_kind = 'overview') DESC, em.display_percentage DESC, m.id
+                       LIMIT 1) AS primary_muscle
                FROM exercise_alternatives a JOIN exercises e ON e.id = a.alternative_exercise_id
+               JOIN exercise_categories c ON c.id = e.category_id
                WHERE a.exercise_id = ? ORDER BY a.position""",
             { rs, _ -> ExerciseAlternativeView(
                 rs.getObject("id", UUID::class.java), rs.getString("name"),
                 rs.getString("measurement_type"), rs.getInt("position"),
+                rs.getInt("category_id"), rs.getString("category_name"), rs.getString("img_url"),
+                rs.getString("primary_muscle"), rs.getString("equipment"),
             ) }, id,
         )
     }

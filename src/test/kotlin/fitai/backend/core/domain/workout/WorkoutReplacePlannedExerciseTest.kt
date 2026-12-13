@@ -20,17 +20,45 @@ class WorkoutReplacePlannedExerciseTest {
     )
 
     @Test
-    fun `replacement preserves plan identity targets and superset when compatible`() {
+    fun `replacement preserves plan identity and superset but resets targets without history`() {
         val workout = workout(2)
         val planned = workout.plannedExercises.first()
         val group = workout.workoutPlan.supersets.single().id
         workout.replacePlannedExercise(planned.id, replacement, MeasurementType.REPS).getOrThrow()
         val updated = workout.plannedExercises.first()
+        assertEquals(0, updated.sets.single().targets.reps)
+        assertTrue(workout.exerciseExecutions.isEmpty())
         assertEquals(planned.id, updated.id)
         assertEquals(replacement, updated.exerciseId)
         assertEquals(planned.sets.single().id, updated.sets.single().id)
         assertEquals(group, workout.workoutPlan.supersets.single().id)
         assertEquals(replacement, workout.workoutPlan.supersets.single().exercises.first().exerciseId)
+    }
+
+    @Test
+    fun `replacement uses only applicable zero metrics and retains actual values for each type`() {
+        val types = mapOf(
+            MeasurementType.REPS to PlannedSetDraft(reps = 12),
+            MeasurementType.REPS_WEIGHT to PlannedSetDraft(reps = 10, targetWeightKg = 42.toBigDecimal()),
+            MeasurementType.DURATION to PlannedSetDraft(targetDurationSec = 30),
+            MeasurementType.DISTANCE_DURATION to PlannedSetDraft(targetDurationSec = 60, targetDistanceM = 250.toBigDecimal()),
+        )
+        for ((type, draft) in types) {
+            val workout = startedWorkout(listOf(PlannedExerciseDraft(original, type, sets = listOf(draft))), at = start)
+            val row = workout.plannedExercises.single()
+            workout.replacePlannedExercise(row.id, replacement, type).getOrThrow()
+            val zero = workout.plannedExercises.single().sets.single().targets
+            assertEquals(draft.reps?.let { 0 }, zero.reps)
+            assertEquals(draft.targetWeightKg?.let { 0.toBigDecimal() }, zero.weightKg)
+            assertEquals(draft.targetDurationSec?.let { 0 }, zero.durationSec)
+            assertEquals(draft.targetDistanceM?.let { 0.toBigDecimal() }, zero.distanceM)
+            val history = PerformedSetValues.restore(
+                draft.reps, draft.targetWeightKg, draft.targetDurationSec, draft.targetDistanceM,
+            ).getOrThrow()
+            workout.replacePlannedExercise(row.id, original, type, listOf(history)).getOrThrow()
+            assertEquals(row.sets.single().targets, workout.plannedExercises.single().sets.single().targets)
+            assertTrue(workout.exerciseExecutions.isEmpty())
+        }
     }
 
     @Test

@@ -15,6 +15,7 @@ data class ExerciseInput(
     val muscles: List<MuscleProfileInput>,
     val alternativeIds: List<UUID>,
     val alternativeSourceIds: List<Int>,
+    val equipment: String? = null,
 )
 
 

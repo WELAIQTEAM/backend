@@ -63,5 +63,10 @@ data class ExerciseAlternativeView(
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val id: UUID,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val name: String,
     @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val measurementType: String,
-    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val position: Int,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val categoryId: Int,
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val categoryName: String,
+    val imgUrl: String?,
+    val primaryMuscle: String?,
+    val equipment: String?,
 )

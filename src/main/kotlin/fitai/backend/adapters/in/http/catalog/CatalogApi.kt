@@ -69,7 +69,7 @@ interface CatalogApi {
         @PathVariable("exercise_id") exerciseId: UUID,
     ): ResponseEntity<Any>
 
-    @Operation(summary = "List exercise alternatives")
+    @Operation(summary = "List exercise alternatives", description = "Ordered catalog cards with category, optional img_url, primary_muscle and equipment. Search locally.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Alternatives", content = [Content(array = ArraySchema(schema = Schema(implementation = ExerciseAlternativeView::class)))]),
         ApiResponse(responseCode = "404", description = "Exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),

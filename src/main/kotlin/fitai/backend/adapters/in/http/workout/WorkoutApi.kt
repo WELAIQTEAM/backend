@@ -1,6 +1,7 @@
 package fitai.backend.adapters.`in`.http.workout
 
 import fitai.backend.adapters.`in`.http.ErrorResponse
+import fitai.backend.core.domain.model.template.TemplateExercise
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -37,7 +38,20 @@ interface WorkoutApi {
         @RequestParam(name = "sort", defaultValue = "startedAt:desc") sort: String,
     ): ResponseEntity<*>
 
-    @Operation(summary = "Start a workout from a template", description = "Optional replacements, exercise_order, dissolve_superset_ids and detach_template_exercise_ids apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
+    @Operation(summary = "Preview a replacement without starting or editing a workout",
+        description = "Returns one template row with targets from the user's latest completed execution. Repeat the last performed set if needed, or use zero targets without history.")
+    @ApiResponses(value = [
+        ApiResponse(responseCode = "200", description = "Replacement row", content = [Content(schema = Schema(implementation = TemplateExercise::class))]),
+        ApiResponse(responseCode = "404", description = "Template or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "422", description = "Invalid template entry or incompatible targets", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+    ])
+    @PostMapping("/replacement-preview")
+    fun previewReplacement(
+        @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
+        @RequestBody body: PreviewReplacementRequest,
+    ): ResponseEntity<*>
+
+    @Operation(summary = "Start a workout from a template", description = "Replacements use the same targets as replacement-preview. Only replacements with use_in_future_workouts=true update the template. Order and superset edits apply to this workout. Replay the same start with the same user-scoped UUID key to retrieve the workout, including after completion.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "404", description = "Template, exercise or previously discarded workout not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "201", description = "Created workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
@@ -100,15 +114,15 @@ interface WorkoutApi {
     @DeleteMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
     fun removePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID): ResponseEntity<Void>
 
-    @Operation(summary = "Replace a planned exercise", description = "Available during a workout when the exercise has no recorded sets. Existing planned targets must match the replacement exercise's measurement type.")
+    @Operation(summary = "Replace a planned exercise", description = "Available during a workout when the exercise has no recorded sets. Compatible replacements use the same target rules as replacement-preview. Set use_in_future_workouts=true to also update the source template entry.")
     @ApiResponses(value = [
         ApiResponse(responseCode = "200", description = "Updated workout", content = [Content(schema = Schema(implementation = WorkoutResponse::class))]),
-        ApiResponse(responseCode = "404", description = "Workout or exercise not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
+        ApiResponse(responseCode = "404", description = "Workout, exercise or requested template entry not found", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "409", description = "Workout is finished or exercise has recorded sets", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
         ApiResponse(responseCode = "422", description = "Planned targets do not match the replacement", content = [Content(schema = Schema(implementation = ErrorResponse::class))]),
     ])
     @PutMapping("/{workoutId}/planned-exercises/{plannedExerciseId}")
-    fun replacePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: ReplacePlannedExerciseRequest): ResponseEntity<WorkoutResponse>
+    fun replacePlannedExercise(@Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt, @PathVariable workoutId: UUID, @PathVariable plannedExerciseId: UUID, @RequestBody body: ReplacePlannedExerciseRequest): ResponseEntity<*>
 
     @Operation(summary = "Record a planned or extra set, creating the execution if needed", description = "Use planned_set_id for a planned set or omit it for an extra set. A selected replacement exercise can use the original planned set IDs.")
     @PostMapping("/{workoutId}/planned-exercises/{plannedExerciseId}/sets")

@@ -17,7 +17,7 @@ class WorkoutTemplateTest {
             val template = WorkoutTemplate(UUID.randomUUID(), UUID.randomUUID(), "Session", members + otherPair)
             for (count in 0..size) {
                 val detached = members.take(count).map { it.templateExerciseId }
-                val plan = template.customizeStart(emptyList(), null, emptyList(), detached).getOrThrow()
+                val plan = template.customizeStart(null, emptyList(), detached).getOrThrow()
                 val remainingGroup = group.takeIf { size - count >= 2 }
                 val expected = members.map { it.copy(supersetId = if (it.templateExerciseId in detached) null else remainingGroup) }
                 assertEquals(expected + otherPair, plan.exercises, "size=$size detached=$count")

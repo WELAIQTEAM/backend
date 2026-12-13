@@ -55,6 +55,7 @@ data class ExerciseImportRequest(
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val muscles: List<ExerciseMuscleImportRequest> = emptyList(),
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val alternativeIds: List<UUID> = emptyList(),
     @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) val alternativeSourceIds: List<Int> = emptyList(),
+    val equipment: String? = null,
 )
 
 data class CatalogImportRequest(
@@ -83,7 +84,7 @@ class CatalogController(
                         item.id, item.sourceId, item.categoryId, item.name, item.measurementType,
                         item.description, item.warning, item.instructionText, item.imgUrl, item.videoUrl,
                         item.muscles.map { ExerciseMuscleImport(it.muscleId, it.profileKind, it.displayPercentage) },
-                        item.alternativeIds, item.alternativeSourceIds
+                        item.alternativeIds, item.alternativeSourceIds, item.equipment
                     )
                 },
             ),

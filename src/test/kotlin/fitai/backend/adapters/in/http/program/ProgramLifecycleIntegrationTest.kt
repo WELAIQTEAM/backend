@@ -211,6 +211,123 @@ class ProgramLifecycleIntegrationTest {
     }
 
     @Test
+    fun `preview start and PUT use actual replacement history and persist only opted in rows`() {
+        val program = draft()
+        val template = schedule(program)
+        val original = UUID.randomUUID()
+        val replacement = UUID.randomUUID()
+        val unused = UUID.randomUUID()
+        val timed = UUID.randomUUID()
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        val path = "/api/v1/programs/$program/workout-templates/$template"
+        val workouts = "/api/v1/workouts"
+        jdbc.update("insert into exercise_categories(id,name) values (951734,'Replacement') on conflict do nothing")
+        for (id in listOf(original, replacement, unused, timed)) {
+            jdbc.update("insert into exercises(id,category_id,name,measurement_type) values (?,951734,?,?)",
+                id, id.toString(), if (id == timed) "duration" else "reps_weight")
+        }
+        fun row(id: UUID, count: Int): String {
+            val sets = List(count) { """{"reps":12,"weight_kg":80}""" }.joinToString()
+            return """{"template_exercise_id":"$id","exercise_id":"$original","rest_seconds":42,"sets":[$sets]}"""
+        }
+        val defaults = """{"title":"Session","exercises":[${row(first, 2)},${row(second, 4)}]}"""
+        request(put(path), defaults).andExpect(status().isOk)
+        request(post("/api/v1/programs/$program/activate")).andExpect(status().isOk)
+        val history = start(template)
+        val old = json.readTree(request(get("$workouts/$history")).andReturn().response.contentAsString)["plan"]
+        val entry = old[1]["id"].asString()
+        val other = "other-${UUID.randomUUID()}"
+        jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", other)
+        mvc.perform(post("$workouts/replacement-preview").with(jwt().jwt { it.subject(other) })
+            .contentType("application/json")
+            .content("""{"template_id":"$template","template_exercise_id":"$first","exercise_id":"$replacement"}"""))
+            .andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("template.not_found"))
+        mvc.perform(put("$workouts/$history/planned-exercises/$entry").with(jwt().jwt { it.subject(other) })
+            .contentType("application/json").content("""{"exercise_id":"$replacement","use_in_future_workouts":true}"""))
+            .andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("workout.not_found"))
+        for (index in listOf(0, 2, 3)) {
+            val set = old[1]["sets"][index]["id"].asString()
+            request(post("$workouts/$history/planned-exercises/$entry/sets"),
+                """{"actual_exercise_id":"$replacement","set":{"planned_set_id":"$set","outcome":"performed",
+                    "reps":${10 - index},"weight_kg":${20 + index}}}""").andExpect(status().isCreated)
+        }
+        request(put("$workouts/$history/planned-exercises/$entry"),
+            """{"exercise_id":"$unused","use_in_future_workouts":true}""")
+            .andExpect(status().isConflict).andExpect(jsonPath("$.code").value("workout.planned_exercise.has_sets"))
+        request(post("$workouts/$history/finish"),
+            """{"confirm_skips":true,"skip_planned_exercise_ids":["${old[0]["id"].asString()}"],
+                "skip_planned_set_ids":["${old[1]["sets"][1]["id"].asString()}"]}""").andExpect(status().isOk)
+        fun preview(id: UUID, exercise: UUID) = request(post("$workouts/replacement-preview"),
+            """{"template_id":"$template","template_exercise_id":"$id","exercise_id":"$exercise"}""")
+        preview(second, replacement).andExpect(status().isOk)
+            .andExpect(jsonPath("$.sets[*].reps").value(org.hamcrest.Matchers.contains(10, 8, 7, 7)))
+            .andExpect(jsonPath("$.sets[3].weight_kg").value(23))
+            .andExpect(jsonPath("$.rest_seconds").value(42))
+        preview(first, replacement).andExpect(jsonPath("$.sets[*].reps").value(org.hamcrest.Matchers.contains(10, 8)))
+        preview(first, unused).andExpect(jsonPath("$.sets[*].reps").value(org.hamcrest.Matchers.contains(0, 0)))
+            .andExpect(jsonPath("$.sets[0].weight_kg").value(0))
+        preview(first, timed).andExpect(status().isUnprocessableContent)
+            .andExpect(jsonPath("$.code").value("workout.target.measurement_type"))
+        preview(UUID.randomUUID(), unused).andExpect(status().isUnprocessableContent)
+        request(get(path)).andExpect(jsonPath("$.exercises[1].exercise_id").value(original.toString()))
+        val key = UUID.randomUUID()
+        fun submit(payload: String) = request(post(workouts).header("Idempotency-Key", key), payload)
+        val body = """{"template_id":"$template","exercise_order":["$second","$first"],"replacements":[
+            {"template_exercise_id":"$second","exercise_id":"$replacement","use_in_future_workouts":true},
+            {"template_exercise_id":"$first","exercise_id":"$unused"}]}"""
+        for (invalid in listOf("1", "null", "\"true\"")) {
+            submit(body.replace("true", invalid)).andExpect(status().isUnprocessableContent)
+                .andExpect(jsonPath("$.code").value("workout.request.invalid"))
+        }
+        submit(body.replace(unused.toString(), timed.toString())).andExpect(status().isUnprocessableContent)
+        request(get(path)).andExpect(jsonPath("$.exercises[1].exercise_id").value(original.toString()))
+        val created = submit(body).andExpect(status().isCreated)
+            .andExpect(jsonPath("$.plan[0].sets[*].reps").value(org.hamcrest.Matchers.contains(10, 8, 7, 7)))
+            .andExpect(jsonPath("$.plan[0].sets[3].target_weight_kg").value(23))
+            .andExpect(jsonPath("$.plan[1].sets[0].target_weight_kg").value(0))
+            .andExpect(jsonPath("$.executions").isEmpty()).andReturn().response
+        val current = json.readTree(created.contentAsString)
+        val id = current["id"].asString()
+        submit(body.replace("true", "false")).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("workout.start.key.conflict"))
+        request(get(path)).andExpect(jsonPath("$.exercises[0].exercise_id").value(original.toString()))
+            .andExpect(jsonPath("$.exercises[1].exercise_id").value(replacement.toString()))
+        val planned = current["plan"][1]["id"].asString()
+        val url = "$workouts/$id/planned-exercises/$planned"
+        request(put(url), """{"exercise_id":"$replacement"}""").andExpect(status().isOk)
+            .andExpect(jsonPath("$.plan[1].id").value(planned))
+            .andExpect(jsonPath("$.plan[1].sets[0].id").value(current["plan"][1]["sets"][0]["id"].asString()))
+            .andExpect(jsonPath("$.plan[1].sets[*].reps").value(org.hamcrest.Matchers.contains(10, 8)))
+        request(get(path)).andExpect(jsonPath("$.exercises[0].exercise_id").value(original.toString()))
+        request(put(url), """{"exercise_id":"$unused","use_in_future_workouts":true}""")
+            .andExpect(status().isOk).andExpect(jsonPath("$.executions").isEmpty())
+        request(get(path)).andExpect(jsonPath("$.exercises[0].exercise_id").value(unused.toString()))
+            .andExpect(jsonPath("$.exercises[0].sets[0].weight_kg").value(0))
+            .andExpect(jsonPath("$.exercises[0].sets[0].reps").value(0))
+        request(post("$workouts/$id/finish"), """{"confirm_skips":true,
+            "skip_planned_exercise_ids":["$planned","${current["plan"][0]["id"].asString()}"]}""").andExpect(status().isOk)
+        val next = start(template)
+        request(get("$workouts/$next")).andExpect(jsonPath("$.plan[0].exercise_id").value(unused.toString()))
+            .andExpect(jsonPath("$.plan[0].sets[*].reps").value(org.hamcrest.Matchers.contains(0, 0)))
+            .andExpect(jsonPath("$.plan[1].exercise_id").value(replacement.toString()))
+            .andExpect(jsonPath("$.plan[1].sets[*].reps").value(org.hamcrest.Matchers.contains(10, 8, 7, 7)))
+        request(get("$workouts/$history")).andExpect(jsonPath("$.plan[1].exercise_id").value(original.toString()))
+            .andExpect(jsonPath("$.plan[1].sets[0].reps").value(12))
+        val nextRow = json.readTree(request(get("$workouts/$next")).andReturn().response.contentAsString)["plan"][0]
+        request(put(path), """{"title":"Edited","exercises":[${row(second, 4)}]}""").andExpect(status().isOk)
+        request(put("$workouts/$next/planned-exercises/${nextRow["id"].asString()}"),
+            """{"exercise_id":"$replacement","use_in_future_workouts":true}""")
+            .andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("template.not_found"))
+        request(get("$workouts/$next")).andExpect(jsonPath("$.plan[0].exercise_id").value(unused.toString()))
+        request(put("$workouts/$next/planned-exercises/${nextRow["id"].asString()}"),
+            """{"exercise_id":"$replacement","use_in_future_workouts":false}""")
+            .andExpect(status().isOk).andExpect(jsonPath("$.plan[0].sets[0].reps").value(10))
+        request(get(path)).andExpect(jsonPath("$.exercises.length()").value(1))
+            .andExpect(jsonPath("$.exercises[0].exercise_id").value(original.toString()))
+    }
+
+    @Test
     fun `customized start is atomic and replay returns the same workout after completion`() {
         val program = draft()
         val template = schedule(program)

@@ -1,5 +1,7 @@
 package fitai.backend.adapters.out.postgres.workout
 
+import fitai.backend.core.domain.model.workout.PerformedSetValues
+import fitai.backend.shared.domain.getOrThrow
 import fitai.backend.core.domain.model.workout.Workout
 import fitai.backend.core.ports.workout.RecordedWorkoutStart
 import fitai.backend.core.ports.workout.WorkoutRepository
@@ -17,6 +19,27 @@ class PostgresWorkoutRepository(
     private val em: EntityManager,
     private val workoutJpaRepository: WorkoutJpaRepository,
 ) : WorkoutRepository {
+    override fun lastPerformedSets(userId: String, exerciseId: UUID): List<PerformedSetValues> =
+        jdbc.query("""
+            with latest as (
+                select e.id from workouts w
+                join exercise_executions e on e.workout_id = w.id
+                where w.user_id = ? and w.finished_at is not null and e.actual_exercise_id = ?
+                  and exists (select 1 from set_executions s
+                              where s.exercise_execution_id = e.id and s.outcome = 'performed')
+                order by w.finished_at desc, w.id desc, e.position desc nulls last, e.id desc
+                limit 1
+            )
+            select s.reps, s.weight_kg, s.duration_sec, s.distance_m
+            from latest join set_executions s on s.exercise_execution_id = latest.id
+            where s.outcome = 'performed' order by s.position, s.id
+        """, { row, _ ->
+            PerformedSetValues.restore(
+                row.getObject("reps") as Int?, row.getBigDecimal("weight_kg"),
+                row.getObject("duration_sec") as Int?, row.getBigDecimal("distance_m"),
+            ).getOrThrow()
+        }, userId, exerciseId)
+
     override fun findStart(userId: String, key: UUID): RecordedWorkoutStart? =
         jdbc.query("""
             select id, start_signature from workouts where user_id = ? and start_key = ?

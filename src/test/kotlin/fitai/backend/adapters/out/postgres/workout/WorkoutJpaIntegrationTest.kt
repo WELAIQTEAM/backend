@@ -53,6 +53,34 @@ class WorkoutJpaIntegrationTest {
     @Autowired lateinit var mvc: MockMvc
 
     @Test
+    fun `replacement history isolates owners and selects the latest actual execution with performed sets`() {
+        val exercise = UUID.randomUUID()
+        val owner = UUID.randomUUID().toString()
+        val other = UUID.randomUUID().toString()
+        for (user in listOf(owner, other)) {
+            jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", user)
+        }
+        jdbc.update("insert into exercise_categories(id, name) values (919127, 'Replacement history')")
+        jdbc.update("insert into exercises(id, category_id, name, measurement_type) values (?, 919127, 'Test', 'reps')", exercise)
+        fun perform(user: String, day: Long, vararg reps: Int, finished: Boolean = true) {
+            val start = Instant.EPOCH.plusSeconds(day * 86400)
+            val workout = session(user, at = start)
+            for (count in reps) {
+                val execution = workout.selectExercise(exercise).getOrThrow()
+                workout.recordSet(execution, SetValues(SetOutcome.PERFORMED, reps = count), MeasurementType.REPS).getOrThrow()
+            }
+            if (finished) workout.finishWithSkips(start.plusSeconds(60), false, emptyList(), emptyList()).getOrThrow()
+            workouts.save(workout)
+        }
+        perform(owner, 1, 21)
+        perform(owner, 2, 14, 8)
+        perform(other, 3, 77)
+        perform(owner, 4, 42, finished = false)
+        assertEquals(8, workouts.lastPerformedSets(owner, exercise).single().reps)
+        assertEquals(77, workouts.lastPerformedSets(other, exercise).single().reps)
+    }
+
+    @Test
     fun `direct program deletion cascades only through the selected program`() {
         jdbc.execute(requireNotNull(javaClass.getResource("/sql/program_delete_cascade.sql")).readText())
     }

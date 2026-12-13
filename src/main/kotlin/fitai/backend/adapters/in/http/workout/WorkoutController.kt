@@ -21,6 +21,7 @@ class WorkoutController(
     private val getCompletionPreview: GetCompletionPreviewQueryHandler,
     private val createWorkoutCommandHandler: CreateWorkoutCommandHandler,
     private val removePlannedExerciseHandler: RemovePlannedExerciseHandler,
+    private val previewReplacementHandler: PreviewReplacementQueryHandler,
     private val replacePlannedExerciseHandler: ReplacePlannedExerciseHandler,
     private val changeExerciseRestHandler: ChangeExerciseRestHandler,
 ) : WorkoutApi {
@@ -48,11 +49,24 @@ class WorkoutController(
             )
     }
 
+    override fun previewReplacement(jwt: Jwt, body: PreviewReplacementRequest): ResponseEntity<*> {
+        val query = PreviewReplacementQuery(
+            userId = userId(jwt),
+            templateId = body.templateId,
+            templateExerciseId = body.templateExerciseId,
+            exerciseId = body.exerciseId,
+        )
+        return previewReplacementHandler.handle(query).fold(
+            onSuccess = { ResponseEntity.ok(it) },
+            onFailure = { workoutErrorResponse(request, workoutStatus(it), it) },
+        )
+    }
+
     override fun create(jwt: Jwt, key: UUID?, body: CreateWorkoutRequest): ResponseEntity<*> {
         val query = CreateWorkoutCommand(
             userId = userId(jwt),
             templateId = body.templateId,
-            replacements = body.replacements.map { StartExerciseReplacement(it.templateExerciseId, it.exerciseId) },
+            replacements = body.replacements.map { StartExerciseReplacement(it.templateExerciseId, it.exerciseId, it.useInFutureWorkouts) },
             exerciseOrder = body.exerciseOrder,
             dissolveSupersetIds = body.dissolveSupersetIds,
             detachTemplateExerciseIds = body.detachTemplateExerciseIds,
@@ -109,13 +123,17 @@ class WorkoutController(
         workoutId: UUID,
         plannedExerciseId: UUID,
         body: ReplacePlannedExerciseRequest
-    ): ResponseEntity<WorkoutResponse> {
-        val userId = userId(jwt)
-        return replacePlannedExerciseHandler.replacePlannedExercise(
-            ReplacePlannedExerciseCommand(userId, workoutId, plannedExerciseId, body.exerciseId),
-        ).fold(
-            onSuccess = { ResponseEntity.ok(workoutResponse(userId, workoutId)) },
-            onFailure = { throw WorkoutHttpException(it) },
+    ): ResponseEntity<*> {
+        val query = ReplacePlannedExerciseCommand(
+            userId = userId(jwt),
+            workoutId = workoutId,
+            plannedExerciseId = plannedExerciseId,
+            exerciseId = body.exerciseId,
+            useInFutureWorkouts = body.useInFutureWorkouts,
+        )
+        return replacePlannedExerciseHandler.replacePlannedExercise(query).fold(
+            onSuccess = { ResponseEntity.ok(workoutResponse(query.userId, workoutId)) },
+            onFailure = { workoutErrorResponse(request, workoutStatus(it), it) },
         )
     }
 

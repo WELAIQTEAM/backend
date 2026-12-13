@@ -24,7 +24,7 @@ class ImportCatalogCommandHandler(
                 item.sourceId, item.categoryId, item.name, item.measurementType,
                 item.description, item.warning, item.instructionText, item.imgUrl, item.videoUrl,
                 item.muscles.map { MuscleProfileInput(it.muscleId, it.profileKind, it.displayPercentage) },
-                item.alternativeIds, item.alternativeSourceIds,
+                item.alternativeIds, item.alternativeSourceIds, item.equipment,
             )
             val existing = when (val result = catalogRepository.findForImport(item.id, item.sourceId)) {
                 is DomainResult.Success -> result.value

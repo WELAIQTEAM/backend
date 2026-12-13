@@ -3,6 +3,11 @@ package fitai.backend.adapters.`in`.http.workout
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
 import io.swagger.v3.oas.annotations.media.Schema
+import tools.jackson.core.JsonParser
+import tools.jackson.core.JsonToken
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.annotation.JsonDeserialize
 
 import fitai.backend.core.domain.model.workout.SetKind
 import fitai.backend.core.domain.model.workout.SetOutcome
@@ -27,11 +32,38 @@ data class CreateWorkoutRequest(
     val detachTemplateExerciseIds: List<UUID> = emptyList(),
 )
 
-data class StartExerciseReplacementRequest(val templateExerciseId: UUID, val exerciseId: UUID)
+// Never coerce strings or numbers into permission to modify the template.
+class FutureWorkoutsFlagDeserializer : ValueDeserializer<Boolean>() {
+    override fun deserialize(parser: JsonParser, context: DeserializationContext): Boolean =
+        when (parser.currentToken()) {
+            JsonToken.VALUE_TRUE -> true
+            JsonToken.VALUE_FALSE -> false
+            else -> context.reportInputMismatch(this, "Expected a boolean for use_in_future_workouts")
+        }
+}
+
+data class PreviewReplacementRequest(val templateId: UUID, val templateExerciseId: UUID, val exerciseId: UUID)
+
+data class StartExerciseReplacementRequest(
+    val templateExerciseId: UUID,
+    val exerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, defaultValue = "false",
+        description = "Also update this source template entry atomically")
+    @param:JsonDeserialize(using = FutureWorkoutsFlagDeserializer::class)
+    @param:JsonSetter(nulls = Nulls.FAIL)
+    val useInFutureWorkouts: Boolean = false,
+)
 
 data class UpdateExerciseRestRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "0") val restSeconds: Int?)
 
-data class ReplacePlannedExerciseRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID)
+data class ReplacePlannedExerciseRequest(
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val exerciseId: UUID,
+    @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, defaultValue = "false",
+        description = "Also update this source template entry atomically")
+    @param:JsonDeserialize(using = FutureWorkoutsFlagDeserializer::class)
+    @param:JsonSetter(nulls = Nulls.FAIL)
+    val useInFutureWorkouts: Boolean = false,
+)
 data class ReorderWorkoutExercisesRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val plannedExerciseIds: List<UUID>)
 data class ChangeSelectedExerciseRequest(@field:Schema(requiredMode = Schema.RequiredMode.REQUIRED) val actualExerciseId: UUID, @field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)
 data class UpdateExecutionNotesRequest(@field:Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, nullable = true) val notes: String? = null)

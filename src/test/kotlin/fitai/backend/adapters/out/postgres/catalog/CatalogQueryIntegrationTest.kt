@@ -32,9 +32,11 @@ class CatalogQueryIntegrationTest {
         val sourceId = 928_011
         mvc.perform(post("/api/v1/admin/catalog/import")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""{"categories":[{"id":$categoryId,"name":"Unified Catalog"}],"exercises":[{"source_id":$sourceId,"category_id":$categoryId,"name":"Unified Exercise","measurement_type":"reps"}]}"""))
+            .content("""{"categories":[{"id":$categoryId,"name":"Unified Catalog"}],"exercises":[{"source_id":$sourceId,"category_id":$categoryId,"name":"Unified Exercise","equipment":"Bands","measurement_type":"reps"}]}"""))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.created").value(1))
+        org.junit.jupiter.api.Assertions.assertEquals("Bands",
+            jdbc.queryForObject("select equipment from exercises where source_id = ?", String::class.java, sourceId))
         mvc.perform(get("/api/v1/exercises").with(jwt()).param("category_id", "$categoryId"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].name").value("Unified Exercise"))
@@ -64,6 +66,18 @@ class CatalogQueryIntegrationTest {
             "INSERT INTO exercise_alternatives(exercise_id, alternative_exercise_id, position) VALUES (?, ?, 0)",
             first, second,
         )
+
+        jdbc.update("update exercises set equipment = 'Barbell' where id = ?", first)
+        jdbc.update("insert into exercise_alternatives(exercise_id, alternative_exercise_id, position) values (?, ?, 0)",
+            second, first)
+        mvc.perform(get("/api/v1/exercises/{id}/alternatives", second).with(jwt()))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].category_id").value(categoryId))
+            .andExpect(jsonPath("$[0].category_name").value("Catalog Test Category"))
+            .andExpect(jsonPath("$[0].img_url").value("https://example.test/a.png"))
+            .andExpect(jsonPath("$[0].primary_muscle").value("Catalog Test Muscle"))
+            .andExpect(jsonPath("$[0].equipment").value("Barbell"))
+        jdbc.update("delete from exercise_alternatives where exercise_id = ?", second)
 
         mvc.perform(get("/api/v1/exercise-categories").with(jwt()))
             .andExpect(status().isOk)

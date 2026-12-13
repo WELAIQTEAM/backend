@@ -37,6 +37,7 @@ data class ExerciseImport(
     val muscles: List<ExerciseMuscleImport> = emptyList(),
     val alternativeIds: List<UUID> = emptyList(),
     val alternativeSourceIds: List<Int> = emptyList(),
+    val equipment: String? = null,
 )
 
 data class ExerciseMuscleImport(

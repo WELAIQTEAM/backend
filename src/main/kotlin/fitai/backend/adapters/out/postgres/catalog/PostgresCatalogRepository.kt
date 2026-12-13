@@ -96,7 +96,7 @@ class PostgresCatalogRepository(
             }
             if (byId == null) {
                 jdbc.update(
-                    "INSERT INTO exercises(id, source_id, category_id, name, measurement_type, description, warning, instruction_text, img_url, video_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO exercises(id, source_id, category_id, name, measurement_type, description, warning, instruction_text, img_url, video_url, equipment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     id,
                     item.sourceId,
                     item.categoryId,
@@ -106,14 +106,15 @@ class PostgresCatalogRepository(
                     item.warning,
                     item.instructionText,
                     item.imgUrl,
-                    item.videoUrl
+                    item.videoUrl,
+                    item.equipment,
                 )
                 created++
             } else {
                 jdbc.update(
-                    "UPDATE exercises SET source_id = COALESCE(?, source_id), category_id = ?, name = ?, measurement_type = ?, description = ?, warning = ?, instruction_text = ?, img_url = ?, video_url = ? WHERE id = ?",
+                    "UPDATE exercises SET source_id = COALESCE(?, source_id), category_id = ?, name = ?, measurement_type = ?, description = ?, warning = ?, instruction_text = ?, img_url = ?, video_url = ?, equipment = coalesce(?, equipment) WHERE id = ?",
                     item.sourceId, item.categoryId, item.name.value, item.measurementType.wireValue, item.description,
-                    item.warning, item.instructionText, item.imgUrl, item.videoUrl, id
+                    item.warning, item.instructionText, item.imgUrl, item.videoUrl, item.equipment, id
                 )
                 updated++
             }

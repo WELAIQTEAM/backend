@@ -40,9 +40,9 @@ class WorkoutPlan internal constructor(
         return WorkoutPlan(exercises + exercise, supersets) to id
     }
 
-    internal fun replaceExercise(id: UUID, exerciseId: UUID): WorkoutPlan {
+    internal fun replaceExercise(id: UUID, exerciseId: UUID, sets: List<PlannedSet>): WorkoutPlan {
         val updated = exercises.map { source ->
-            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, source.sets, source.restSeconds, source.templateExerciseId)
+            if (source.id == id) PlannedExercise(source.id, exerciseId, source.position, source.notes, sets, source.restSeconds, source.templateExerciseId)
             else source
         }
         val byId = updated.associateBy { it.id }

@@ -73,22 +73,26 @@ class Workout private constructor(
         }
     }
 
-    fun replacePlannedExercise(id: UUID, exerciseId: UUID, measurementType: MeasurementType): DomainResult<Unit> {
+    fun replacePlannedExercise(
+        id: UUID, exerciseId: UUID, measurementType: MeasurementType,
+        history: List<PerformedSetValues> = emptyList(),
+    ): DomainResult<Unit> {
         if (finishedAt != null) return fail("planned_exercise.finished", "Cannot replace an exercise in a finished workout")
         val planned = findPlan(id) ?: return missing("planned_exercise")
         val linked = actual.firstOrNull { it.plannedExerciseId == id }
         if (linked != null && linked.sets.isNotEmpty()) {
             return fail("planned_exercise.has_sets", "Exercise has set records")
         }
-        val incompatible = planned.sets.any { set ->
-            val targets = set.targets
-            PlannedSetTargets.create(
-                PlannedSetDraft(set.kind, targets.reps, targets.weightKg, targets.durationSec, targets.distanceM),
-                measurementType,
-            ) is DomainResult.Failure
+        val replacement = ReplacementTargets(measurementType, history)
+        val sets = planned.sets.mapIndexed { index, set ->
+            val old = set.targets
+            val draft = PlannedSetDraft(set.kind, old.reps, old.weightKg, old.durationSec, old.distanceM)
+            when (val result = replacement.at(index, draft)) {
+                is DomainResult.Failure -> return result
+                is DomainResult.Success -> PlannedSet(set.id, id, set.position, set.kind, result.value)
+            }
         }
-        if (incompatible) return fail("target.measurement_type", "Planned set targets do not match replacement exercise measurement type")
-        plan = plan.replaceExercise(id, exerciseId)
+        plan = plan.replaceExercise(id, exerciseId, sets)
         if (linked != null) {
             if (linked.outcome == ExerciseOutcome.SKIPPED) {
                 actual = actual.filterNot { it.id == linked.id }.toPersistentList()

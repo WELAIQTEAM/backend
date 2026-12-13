@@ -27,6 +27,7 @@ class WorkoutQueryControllerTest {
             getCompletionPreview = GetCompletionPreviewQueryHandler(repository),
             createWorkoutCommandHandler = mock(),
             removePlannedExerciseHandler = mock(),
+            previewReplacementHandler = mock(),
             replacePlannedExerciseHandler = mock(),
             changeExerciseRestHandler = mock(),
         )
