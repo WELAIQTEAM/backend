@@ -7,7 +7,7 @@ data class AgentsResponse(val agents: List<AgentResponse>)
 
 data class AgentResponse(
     val clientId: String,
-    @field:Schema(allowableValues = ["chatgpt", "claude", "gemini", "other"])
+    @field:Schema(allowableValues = ["chatgpt", "claude", "gemini", "grok", "other"])
     val provider: String,
     @field:Schema(description = "Last authenticated MCP request")
     val lastSeenAt: Instant,

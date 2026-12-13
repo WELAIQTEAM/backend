@@ -4,7 +4,9 @@ import fitai.backend.adapters.`in`.mcp.currentMcpUserId
 import fitai.backend.adapters.`in`.profile.SaveProfileResponse
 import fitai.backend.core.application.commands.profile.SaveProfileCommand
 import fitai.backend.core.application.commands.profile.SaveProfileCommandHandler
-import fitai.backend.shared.domain.fold
+import fitai.backend.adapters.`in`.mcp.program.toolResult
+import fitai.backend.shared.domain.map
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
@@ -32,7 +34,7 @@ class SaveProfileMcpTool(
             description = "Barbell squat in kilograms, from 0 to 1000; omit if unknown",
             required = false
         ) squatKg: Int?,
-    ): SaveProfileResponse {
+    ): CallToolResult {
         val command = SaveProfileCommand(
             userId = currentMcpUserId(),
             gender = gender,
@@ -41,10 +43,6 @@ class SaveProfileMcpTool(
             benchPressKg = benchPressKg,
             squatKg = squatKg,
         )
-        return saveProfile.handle(command)
-            .fold(
-                onSuccess = { SaveProfileResponse(it) },
-                onFailure = { throw IllegalArgumentException(it.message) }
-            )
+        return saveProfile.handle(command).map(::SaveProfileResponse).toolResult()
     }
 }

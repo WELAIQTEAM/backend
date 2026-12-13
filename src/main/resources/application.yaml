@@ -27,6 +27,8 @@ fitai:
     chatgpt-client-ids: ${FITAI_CHATGPT_CLIENT_IDS:}
     claude-client-ids: ${FITAI_CLAUDE_CLIENT_IDS:}
     gemini-client-ids: ${FITAI_GEMINI_CLIENT_IDS:}
+    grok-client-ids: ${FITAI_GROK_CLIENT_IDS:}
+    cursor-client-ids: ${FITAI_CURSOR_CLIENT_IDS:}
   auth:
     issuer: ${LOGTO_ISSUER:http://127.0.0.1:3001/oidc}
     audience: ${LOGTO_AUDIENCE:https://api.fitness.local}
