@@ -11,5 +11,11 @@ internal fun currentMcpUserId(): String {
         ?: error("Authenticated user required")
 }
 
+internal fun currentMcpProvider(providers: fitai.backend.core.application.queries.agent.AgentProviders): String? {
+    val auth = SecurityContextHolder.getContext().authentication as? JwtAuthenticationToken
+    return auth?.takeIf { it.isAuthenticated }?.token?.getClaimAsString("client_id")
+        ?.takeIf { it.isNotBlank() }?.let(providers::resolve)
+}
+
 internal fun parseMcpUuid(value: String, name: String): UUID =
     runCatching { UUID.fromString(value) }.getOrElse { throw IllegalArgumentException("Invalid $name") }

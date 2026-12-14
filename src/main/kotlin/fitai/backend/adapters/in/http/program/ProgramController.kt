@@ -30,8 +30,8 @@ class ProgramController(
         )
     }
 
-    override fun list(jwt: Jwt, status: String?): ResponseEntity<*> {
-        val query = ListProgramsQuery.fromFilter(userId = requireNotNull(jwt.subject), status = status)
+    override fun list(jwt: Jwt, status: List<String>?, createdBy: String?): ResponseEntity<*> {
+        val query = ListProgramsQuery.fromFilter(userId = requireNotNull(jwt.subject), status = status?.joinToString(","), createdBy = createdBy)
         return query.map(listHandler::handle).fold(
             onSuccess = { ResponseEntity.status(200).body(it.map { program -> program.toHttp() }) },
             onFailure = ::errorResponse,

@@ -19,6 +19,9 @@ class GetProgramQueryHandler(
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     fun handle(query: GetProgramQuery): DomainResult<ProgramView> {
         val program = programRepository.find(query.userId, query.programId) ?: return missingProgram()
-        return DomainResult.success(programRepository.view(program, LocalDate.now(clock)))
+        return DomainResult.success(programRepository.view(program, LocalDate.now(clock)).copy(
+            originalPrompt = programRepository.originalPrompt(query.userId, query.programId),
+            changes = programRepository.history(query.userId, query.programId),
+        ))
     }
 }

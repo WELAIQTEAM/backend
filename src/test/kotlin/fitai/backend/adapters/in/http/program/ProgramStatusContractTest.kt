@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 
 class ProgramStatusContractTest {
     @Test
@@ -17,9 +16,9 @@ class ProgramStatusContractTest {
         val statuses = mapOf("draft" to ProgramStatus.DRAFT, "active" to ProgramStatus.ACTIVE)
         for ((value, status) in statuses) {
             assertEquals(mapper.writeValueAsString(value), mapper.writeValueAsString(status))
-            assertEquals(status, ListProgramsQuery.fromFilter("user", value).getOrThrow().status)
+            assertEquals(setOf(status), ListProgramsQuery.fromFilter("user", value).getOrThrow().statuses)
         }
-        assertNull(ListProgramsQuery.fromFilter("user", null).getOrThrow().status)
+        assertEquals(emptySet(), ListProgramsQuery.fromFilter("user", null).getOrThrow().statuses)
         val invalid = assertIs<DomainResult.Failure>(ListProgramsQuery.fromFilter("user", "scheduled"))
         assertEquals("program.status.invalid", invalid.error.code)
     }

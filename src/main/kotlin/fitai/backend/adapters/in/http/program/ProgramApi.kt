@@ -37,8 +37,11 @@ interface ProgramApi {
     ])
     fun list(
         @Parameter(hidden = true) @AuthenticationPrincipal jwt: Jwt,
-        @Parameter(schema = Schema(allowableValues = ["draft", "active"]))
-        @RequestParam(required = false) status: String?,
+        @Parameter(description = "Repeat status for OR. Omit for all programs.",
+            array = io.swagger.v3.oas.annotations.media.ArraySchema(schema = Schema(allowableValues = ["draft", "active"])))
+        @RequestParam(required = false) status: List<String>?,
+        @Parameter(description = "Exact author provider. Includes original_prompt_preview when available.")
+        @RequestParam(name = "created_by", required = false) createdBy: String?,
     ): ResponseEntity<*>
 
     @GetMapping("/{programId}")

@@ -10,7 +10,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDate
 
-data class CreateProgramCommand(val userId: String, val title: String, val durationWeeks: Int, val phases: List<ProgramPhase>)
+data class CreateProgramCommand(val userId: String, val title: String, val durationWeeks: Int, val phases: List<ProgramPhase>,
+    val createdBy: String? = null, val originalPrompt: String? = null)
 
 @Service
 class CreateProgramHandler(
@@ -20,9 +21,11 @@ class CreateProgramHandler(
     @Transactional
     fun handle(query: CreateProgramCommand): DomainResult<ProgramView> {
         if (!programRepository.lockOwner(query.userId)) return DomainResult.failure("profile.required", "Create your profile first")
+        if ((query.originalPrompt?.length ?: 0) > 8000)
+            return DomainResult.failure("program.prompt.invalid", "Use at most 8000 characters")
         return TrainingProgram.draft(query.userId, query.title, query.durationWeeks, query.phases).map {
-            programRepository.create(it)
-            programRepository.view(it, LocalDate.now(clock))
+            val created = programRepository.create(it, query.createdBy, query.originalPrompt?.takeUnless(String::isBlank))
+            programRepository.view(created, LocalDate.now(clock))
         }
     }
 }

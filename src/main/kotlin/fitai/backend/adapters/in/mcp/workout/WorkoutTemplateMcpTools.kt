@@ -2,6 +2,7 @@ package fitai.backend.adapters.`in`.mcp.workout
 
 import fitai.backend.adapters.`in`.http.template.TemplateRequest
 import fitai.backend.adapters.`in`.mcp.currentMcpUserId
+import fitai.backend.adapters.`in`.mcp.program.CHANGE_INSTRUCTION
 import fitai.backend.adapters.`in`.mcp.program.toolResult
 import fitai.backend.core.application.commands.template.*
 import fitai.backend.core.application.queries.template.*
@@ -20,13 +21,13 @@ class WorkoutTemplateMcpTools(
     private val listHandler: ListWorkoutTemplatesQueryHandler,
     private val getHandler: GetWorkoutTemplateQueryHandler,
 ) {
-    @McpTool(name = "create_workout_template", description = "Create a reusable workout template with exact targets. Set program schedule after adding templates.")
+    @McpTool(name = "create_workout_template", description = "Create a reusable workout template with exact targets. Set program schedule after adding templates." + CHANGE_INSTRUCTION)
     fun create(
         @McpToolParam(description = "Program UUID") programId: UUID, 
         @McpToolParam(description = "Title and ordered exercises with exact set targets") body: TemplateRequest): CallToolResult =
         createHandler.handle(CreateWorkoutTemplateCommand(currentMcpUserId(), programId, body.title, body.exercises)).toolResult()
 
-    @McpTool(name = "update_workout_template", description = "Update template defaults. Keep templateExerciseId for existing entries when reordering.")
+    @McpTool(name = "update_workout_template", description = "Update template defaults. Keep templateExerciseId for existing entries when reordering." + CHANGE_INSTRUCTION)
     fun update(
         @McpToolParam(description = "Program UUID") programId: UUID, 
         @McpToolParam(description = "Template UUID") templateId: UUID, 
@@ -45,7 +46,7 @@ class WorkoutTemplateMcpTools(
         @McpToolParam(description = "Calendar date for recommendation, defaults to today UTC", required = false) date: LocalDate?): CallToolResult =
         listHandler.handle(ListWorkoutTemplatesQuery(currentMcpUserId(), programId, date)).toolResult()
 
-    @McpTool(name = "set_program_schedule", description = "Finish setup after creating all templates. Saves the schedule and activates the program for immediate training.")
+    @McpTool(name = "set_program_schedule", description = "Finish setup after creating all templates. Saves the schedule and activates the program for immediate training." + CHANGE_INSTRUCTION)
     fun schedule(
         @McpToolParam(description = "Program UUID") programId: UUID, 
         @McpToolParam(description = "ISO weekdays, Monday is 1") weekdays: List<Int>, 

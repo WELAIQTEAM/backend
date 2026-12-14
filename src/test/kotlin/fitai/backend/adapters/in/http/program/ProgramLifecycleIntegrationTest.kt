@@ -441,6 +441,19 @@ class ProgramLifecycleIntegrationTest {
         start(template)
     }
 
+    @Test
+    fun `HTTP creation has no agent and legacy dates are not inferred`() {
+        val id = draft()
+        val path = "/api/v1/programs"
+        request(get("$path/$id")).andExpect(jsonPath("$.created_by").doesNotExist())
+            .andExpect(jsonPath("$.created_at").isString).andExpect(jsonPath("$.changes").isEmpty)
+        jdbc.update("update training_programs set created_at=null where id=?", UUID.fromString(id))
+        request(get(path)).andExpect(jsonPath("$[0].created_at").doesNotExist())
+            .andExpect(jsonPath("$[0].created_by").doesNotExist())
+            .andExpect(jsonPath("$[0].original_prompt_preview").doesNotExist())
+        request(get(path).param("created_by", "other")).andExpect(jsonPath("$.length()").value(0))
+    }
+
     companion object {
         @JvmStatic
         @DynamicPropertySource

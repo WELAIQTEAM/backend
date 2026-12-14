@@ -8,14 +8,14 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDate
 
-data class ListProgramsQuery(val userId: String, val status: ProgramStatus?) {
+data class ListProgramsQuery(val userId: String, val statuses: Set<ProgramStatus>, val createdBy: String?) {
     companion object {
-        fun fromFilter(userId: String, status: String?): DomainResult<ListProgramsQuery> {
-            val filter = status?.let { value ->
+        fun fromFilter(userId: String, status: String?, createdBy: String? = null): DomainResult<ListProgramsQuery> {
+            val filter = status?.split(",").orEmpty().map { value ->
                 ProgramStatus.entries.firstOrNull { it.wireValue == value }
                     ?: return DomainResult.failure("program.status.invalid", "Invalid program status")
             }
-            return DomainResult.success(ListProgramsQuery(userId, filter))
+            return DomainResult.success(ListProgramsQuery(userId, filter.toSet(), createdBy))
         }
     }
 }
@@ -28,6 +28,8 @@ class ListProgramsQueryHandler(
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     fun handle(query: ListProgramsQuery): List<ProgramView> {
         val today = LocalDate.now(clock)
-        return programRepository.list(query.userId, query.status).map { it.program.view(today, it.counts) }
+        return programRepository.list(query.userId, query.statuses, query.createdBy).map {
+            it.program.view(today, it.counts).copy(originalPromptPreview = it.preview)
+        }
     }
 }

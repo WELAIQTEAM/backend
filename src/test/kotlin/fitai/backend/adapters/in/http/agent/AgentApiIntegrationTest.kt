@@ -130,6 +130,72 @@ class AgentApiIntegrationTest {
             .andExpect(jsonPath("$.agents[0].provider").value("grok"))
     }
 
+    @Test
+    fun `authenticated authorship filtered cards and retryable change history are account scoped`() {
+        val other = UUID.randomUUID().toString()
+        for (owner in listOf(user, other))
+            jdbc.update("insert into users(id, gender, weight_kg) values (?, 'male', 80)", owner)
+        fun actor(owner: String, client: String) = jwt().jwt { it.subject(owner).claim("client_id", client) }
+        fun call(name: String, args: String, client: String = "chat-client", owner: String = user): tools.jackson.databind.JsonNode {
+            val payload = """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"$name","arguments":$args}}"""
+            val response = mvc.perform(post("/mcp").with(actor(owner, client)).contentType("application/json")
+                .accept("application/json", "text/event-stream").content(payload))
+                .andExpect(status().isOk).andReturn().response.contentAsString
+            val data = response.lineSequence().firstOrNull { it.startsWith("data:") }?.removePrefix("data:") ?: response
+            return json.readTree(json.readTree(data).required("result")["content"][0]["text"].asString())
+        }
+
+        val prompt = "p".repeat(200) + "private"
+        val args = """{"body":{"title":"Plan","durationWeeks":2},"originalPrompt":"$prompt"}"""
+        val id = call("create_program", args, "cursor-client")["id"].asString()
+        call("create_program", args, "cursor-client", other)
+        call("create_program", args)
+        val path = "/api/v1/programs"
+        val owner = actor(user, "chat-client")
+        mvc.perform(get(path).with(owner)).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].original_prompt_preview").doesNotExist())
+        mvc.perform(get(path).with(owner).param("created_by", "grok").param("status", "draft", "active"))
+            .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(id))
+            .andExpect(jsonPath("$[0].created_by").value("grok")).andExpect(jsonPath("$[0].created_at").isString)
+            .andExpect(jsonPath("$[0].original_prompt_preview").value(prompt.take(200)))
+            .andExpect(jsonPath("$[0].original_prompt").doesNotExist()).andExpect(jsonPath("$[0].changes").doesNotExist())
+        mvc.perform(get(path).with(owner).param("created_by", "grok").param("status", "active"))
+            .andExpect(jsonPath("$.length()").value(0))
+        mvc.perform(get(path).with(owner).param("status", "draft", "closed"))
+            .andExpect(status().isUnprocessableContent).andExpect(jsonPath("$.code").value("program.status.invalid"))
+        mvc.perform(get("$path/$id").with(owner)).andExpect(jsonPath("$.changes").isEmpty)
+        val template = call("create_workout_template", """{"programId":"$id","body":{"title":"A"}}""")["id"].asString()
+        call("set_program_schedule", """{"programId":"$id","weekdays":[1],"templateIds":["$template"]}""")
+        val change = """{"programId":"$id","idempotencyKey":"k1","prompt":"Add A","summary":"Scheduled A"}"""
+        val tool = "record_program_change"
+        val first = call(tool, change)
+        assertEquals("chatgpt", first["provider"].asString())
+        assertEquals(first, call(tool, change))
+        assertEquals("program.key.conflict", call(tool, change.replace("Add A", "Add B"))["code"].asString())
+        assertEquals("program.not_found", call(tool, change, owner = other)["code"].asString())
+        mvc.perform(get("$path/$id").with(actor(other, "chat-client"))).andExpect(status().isNotFound)
+        mvc.perform(get("$path/$id").with(owner)).andExpect(jsonPath("$.created_by").value("grok"))
+            .andExpect(jsonPath("$.original_prompt").value(prompt)).andExpect(jsonPath("$.changes.length()").value(1))
+            .andExpect(jsonPath("$.changes[0].provider").value("chatgpt"))
+            .andExpect(jsonPath("$.changes[0].created_at").isString)
+            .andExpect(jsonPath("$.changes[0].prompt").value("Add A"))
+            .andExpect(jsonPath("$.changes[0].summary").value("Scheduled A"))
+    }
+
+    @Test
+    fun `program OpenAPI exposes author filters and snake case history`() {
+        mvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.paths['/api/v1/programs'].get.parameters[*].name",
+                org.hamcrest.Matchers.hasItems("created_by", "status")))
+            .andExpect(jsonPath("$.components.schemas.ProgramResponse.properties.created_by").exists())
+            .andExpect(jsonPath("$.components.schemas.ProgramResponse.properties.created_at").exists())
+            .andExpect(jsonPath("$.components.schemas.ProgramResponse.properties.original_prompt_preview").exists())
+            .andExpect(jsonPath("$.components.schemas.ProgramResponse.properties.original_prompt").exists())
+            .andExpect(jsonPath("$.components.schemas.ProgramResponse.properties.changes").exists())
+            .andExpect(jsonPath("$.components.schemas.ProgramChange.properties.created_at").exists())
+    }
+
     companion object {
         private val user = "agent-test-" + UUID.randomUUID()
         @JvmStatic @DynamicPropertySource

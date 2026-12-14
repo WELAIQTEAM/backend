@@ -16,8 +16,8 @@ class ListAgentsQueryHandlerTest {
     @Test
     fun `only exact configured Grok and Cursor IDs map to grok`() {
         val handler = ListAgentsQueryHandler(
-            repository, emptyList(), emptyList(), emptyList(),
-            grok = listOf("g1", " g2 "), cursor = listOf(" c1", "", "c2"),
+            repository, AgentProviders(emptyList(), emptyList(), emptyList(),
+            grok = listOf("g1", " g2 "), cursor = listOf(" c1", "", "c2")),
         )
         val agents = handler.handle(ListAgentsQuery("owner"))
         assertEquals(
@@ -29,7 +29,7 @@ class ListAgentsQueryHandlerTest {
     @Test
     fun `duplicate Cursor IDs fail fast even with surrounding spaces`() {
         assertFailsWith<IllegalArgumentException> {
-            ListAgentsQueryHandler(repository, listOf("id"), emptyList(), emptyList(), emptyList(), listOf(" id "))
+            AgentProviders(listOf("id"), emptyList(), emptyList(), emptyList(), listOf(" id "))
         }
     }
 }

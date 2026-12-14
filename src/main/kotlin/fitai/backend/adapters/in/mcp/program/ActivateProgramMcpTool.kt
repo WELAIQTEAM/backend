@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component
 class ActivateProgramMcpTool(
     private val activateHandler: ActivateProgramHandler,
 ) {
-    @McpTool(name = "activate_program", description = "Activate a prepared draft")
+    @McpTool(name = "activate_program", description = "Activate a prepared draft" + CHANGE_INSTRUCTION)
     fun activate(
         @McpToolParam(description = "Program UUID") programId: UUID,
     ): CallToolResult {

@@ -21,6 +21,8 @@ class TrainingProgram private constructor(
     phases: List<ProgramPhase>,
     val activatedAt: Instant? = null,
     val schedule: ProgramSchedule = ProgramSchedule.empty,
+    val createdBy: String? = null,
+    val createdAt: Instant? = null,
     private val previouslyReplaced: Boolean = false,
 ) {
     val phases: List<ProgramPhase> = java.util.List.copyOf(phases)
@@ -30,7 +32,7 @@ class TrainingProgram private constructor(
         activatedAt: Instant? = this.activatedAt,
         schedule: ProgramSchedule = this.schedule,
         previouslyReplaced: Boolean = this.previouslyReplaced,
-    ) = TrainingProgram(id, userId, title, startDate, durationWeeks, phases, activatedAt, schedule, previouslyReplaced)
+    ) = TrainingProgram(id, userId, title, startDate, durationWeeks, phases, activatedAt, schedule, createdBy, createdAt, previouslyReplaced)
 
     fun configureSchedule(days: List<Int>, cycle: List<UUID>, available: Set<UUID>): DomainResult<TrainingProgram> {
         if (!available.containsAll(cycle)) {
@@ -68,9 +70,10 @@ class TrainingProgram private constructor(
         internal fun restore(
             id: UUID, userId: String, title: String, startDate: LocalDate?, durationWeeks: Int,
             phases: List<ProgramPhase>, activatedAt: Instant?, schedule: ProgramSchedule, previouslyReplaced: Boolean,
+            createdBy: String? = null, createdAt: Instant? = null,
         ): TrainingProgram {
             require(validPlan(title, durationWeeks, phases))
-            return TrainingProgram(id, userId, title, startDate, durationWeeks, phases, activatedAt, schedule, previouslyReplaced)
+            return TrainingProgram(id, userId, title, startDate, durationWeeks, phases, activatedAt, schedule, createdBy, createdAt, previouslyReplaced)
         }
 
         private fun validPlan(title: String, weeks: Int, phases: List<ProgramPhase>) =

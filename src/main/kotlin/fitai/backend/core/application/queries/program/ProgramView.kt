@@ -8,7 +8,10 @@ import java.util.UUID
 
 data class ProgramView(val id: UUID, val title: String, val startDate: LocalDate?, val durationWeeks: Int,
     val phases: List<ProgramPhase>, val status: ProgramStatus, val currentWeek: Int?, val currentPhase: Int?,
-    val counts: WorkoutCounts, val schedule: fitai.backend.core.domain.model.program.ProgramSchedule)
+    val counts: WorkoutCounts, val schedule: fitai.backend.core.domain.model.program.ProgramSchedule,
+    val createdBy: String?, val createdAt: java.time.Instant?,
+    val originalPromptPreview: String? = null, val originalPrompt: String? = null,
+    val changes: List<ProgramChange>? = null)
 
 internal fun ProgramRepository.view(program: TrainingProgram, today: LocalDate): ProgramView =
     program.view(today, counts(program.id))
@@ -23,5 +26,5 @@ internal fun TrainingProgram.view(today: LocalDate, counts: WorkoutCounts): Prog
         number <= endWeek
     } + 1 }
     return ProgramView(id, title, startDate, durationWeeks, phases,
-        status, week, phase, counts, schedule)
+        status, week, phase, counts, schedule, createdBy, createdAt)
 }
